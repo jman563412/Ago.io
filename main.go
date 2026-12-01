@@ -17,7 +17,7 @@ const worldSize = 2000
 const pelletCount = 50
 const initialPlayerRadius = 50
 
-// Min threshold for snapping to cursor
+// Initial threshold for snapping to cursor. Also used to scale down the new step sizes as blobs grow.
 const stepSize = 5.0
 
 // Client ID generator
@@ -205,6 +205,11 @@ func handleClientMsg(msg ClientMsg, playerMap map[int64]player, updateChansMap m
 	}
 }
 
+// Helper to calculate step size based on R of blob
+func stepSizeFor(r int) float64 {
+	return stepSize * math.Sqrt(float64(initialPlayerRadius)/float64(r))
+}
+
 // Move player's blob towards their cursor position
 func moveBlob(p player) posUpdate {
 	xDist := p.cursorTarget.X - p.blobPosition.X
@@ -214,8 +219,10 @@ func moveBlob(p player) posUpdate {
 
 	var thisPlayerBlob posUpdate
 
+	step := stepSizeFor(p.blobPosition.R)
+
 	// If distance is below threshold for step size, just snap blob to client cursor
-	if dist < stepSize {
+	if dist < step {
 		thisPlayerBlob = posUpdate{
 			p.cursorTarget.X,
 			p.cursorTarget.Y,
@@ -223,7 +230,7 @@ func moveBlob(p player) posUpdate {
 		}
 	} else {
 		// The trip is this many steps long
-		stepsToCursor := dist / stepSize
+		stepsToCursor := dist / step
 		thisPlayerBlob = posUpdate{
 			p.blobPosition.X + int(math.Round(float64(xDist)/stepsToCursor)),
 			p.blobPosition.Y + int(math.Round(float64(yDist)/stepsToCursor)),
