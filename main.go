@@ -16,6 +16,7 @@ import (
 const worldSize = 2000
 const pelletCount = 50
 const initialPlayerRadius = 50
+const maxPlayerRadius = 300 // 600px across, under 1/3 of the map's width
 
 // Initial threshold for snapping to cursor. Also used to scale down the new step sizes as blobs grow.
 const stepSize = 5.0
@@ -251,7 +252,7 @@ func eatPellets(blob *posUpdate) int {
 
 		if dist < float64(blob.R) {
 			delete(pelletMap, pelletId)
-			blob.R += 1
+			blob.R = min(blob.R+1, maxPlayerRadius)
 			pelletsEaten += 1
 		}
 	}
@@ -296,7 +297,7 @@ func eatPlayers(playerMap map[int64]player) {
 					thisPrey.isDead = true
 
 					// Eater gains half of prey's size
-					thisEater.blobPosition.R += thisPrey.blobPosition.R / 2
+					thisEater.blobPosition.R = min(thisEater.blobPosition.R+(thisPrey.blobPosition.R/2), maxPlayerRadius)
 
 					playerMap[eaterId] = thisEater
 					playerMap[preyId] = thisPrey
