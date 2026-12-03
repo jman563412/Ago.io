@@ -16,7 +16,9 @@ import (
 const worldSize = 2000
 const pelletCount = 50
 const initialPlayerRadius = 50
-const maxPlayerRadius = 300 // 600px across, under 1/3 of the map's width
+const maxPlayerRadius = 300  // 600px across, under 1/3 of the map's width
+const decayStartRadius = 100 // blob.R at which decay starts
+const decayPercent = 0.01    // Percent of blob R that is lost per second after exceeding decayStartRadius
 
 // Initial threshold for snapping to cursor. Also used to scale down the new step sizes as blobs grow.
 const stepSize = 5.0
@@ -100,6 +102,8 @@ func GameTickerLoop(inputChan <-chan ClientMsg) {
 	// ~30 ticks/s
 	ticker := time.NewTicker(time.Millisecond * 33)
 
+	decayTicker := time.NewTicker(time.Second)
+
 	// map of client id -> update chan is for blob location + pellet updates (sending)
 	updateChansMap := make(map[int64]chan ClientUpdate)
 
@@ -142,7 +146,8 @@ func GameTickerLoop(inputChan <-chan ClientMsg) {
 			AllBlobs := buildBlobsMap(playerMap)
 
 			sendPlayerUpdates(playerMap, updateChansMap, pelletMapCopy, AllBlobs)
-
+		case <-decayTicker.C:
+			decayBlobs(playerMap)
 		}
 	}
 }
@@ -302,6 +307,19 @@ func eatPlayers(playerMap map[int64]player) {
 					playerMap[eaterId] = thisEater
 					playerMap[preyId] = thisPrey
 				}
+			}
+		}
+	}
+}
+
+// Blob radius decays once exceeding the decayStartRadius at a rate of ~1% of current radius
+func decayBlobs(playerMap map[int64]player) {
+	for playerId, player := range playerMap {
+		if !player.isDead {
+			if player.blobPosition.R > decayStartRadius {
+				radiusLoss := max(1, int(float64(player.blobPosition.R)*decayPercent))
+				player.blobPosition.R -= radiusLoss
+				playerMap[playerId] = player
 			}
 		}
 	}
