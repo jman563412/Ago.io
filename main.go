@@ -16,9 +16,10 @@ import (
 const worldSize = 2000
 const pelletCount = 50
 const initialPlayerRadius = 50
-const maxPlayerRadius = 300  // 600px across, under 1/3 of the map's width
-const decayStartRadius = 100 // blob.R at which decay starts
-const decayPercent = 0.01    // Percent of blob R that is lost per second after exceeding decayStartRadius
+const maxPlayerRadius = 300            // 600px across, under 1/3 of the map's width
+const decayStartRadius = 100           // blob.R at which decay starts
+const decayPercent = 0.01              // Percent of blob R that is lost per second after exceeding decayStartRadius
+const roundDuration = 15 * time.Minute // Each round is 15 mins
 
 // Initial threshold for snapping to cursor. Also used to scale down the new step sizes as blobs grow.
 const stepSize = 5.0
@@ -106,6 +107,8 @@ func GameTickerLoop(inputChan <-chan ClientMsg) {
 
 	decayTicker := time.NewTicker(time.Second)
 
+	roundTicker := time.NewTicker(roundDuration)
+
 	// map of client id -> update chan is for blob location + pellet updates (sending)
 	updateChansMap := make(map[int64]chan ClientUpdate)
 
@@ -150,6 +153,8 @@ func GameTickerLoop(inputChan <-chan ClientMsg) {
 			sendPlayerUpdates(playerMap, updateChansMap, pelletMapCopy, AllBlobs)
 		case <-decayTicker.C:
 			decayBlobs(playerMap)
+		case <-roundTicker.C:
+			resetRound(playerMap)
 		}
 	}
 }
@@ -191,11 +196,7 @@ func wsHandler(w http.ResponseWriter, r *http.Request) {
 func handleClientMsg(msg ClientMsg, playerMap map[int64]player, updateChansMap map[int64]chan ClientUpdate) {
 	if msg.isJoining {
 		updateChansMap[msg.id] = msg.updateChan
-		initialPos := posUpdate{
-			rand.Intn(worldSize),
-			rand.Intn(worldSize),
-			initialPlayerRadius,
-		}
+		initialPos := randomSpawn()
 		playerMap[msg.id] = player{
 			initialPos,
 			initialPos,
@@ -421,4 +422,30 @@ func distance(x1, y1, x2, y2 int) float64 {
 	xDist := x2 - x1
 	yDist := y2 - y1
 	return math.Hypot(float64(xDist), float64(yDist))
+}
+
+// randomSpawn returns a posUpdate with random X/Y positions and an r of initialPlayerRadius for a new or restarting player.
+func randomSpawn() posUpdate {
+	return posUpdate{
+		rand.Intn(worldSize),
+		rand.Intn(worldSize),
+		initialPlayerRadius,
+	}
+}
+
+// resetRound clears and respawns every pellet in pelletMap and respawns every living player at a random position with the same radius (initialPlayerRadius).
+func resetRound(playerMap map[int64]player) {
+	// clear and respawn the full set of pellets
+	clear(pelletMap)
+	initializePelletMap()
+
+	// Respawn each player at new X/Y positions with the same radius, skipping dead players.
+	for playerId, player := range playerMap {
+		if !player.isDead {
+			newPosUpdate := randomSpawn()
+			player.blobPosition = newPosUpdate
+			player.cursorTarget = newPosUpdate
+			playerMap[playerId] = player
+		}
+	}
 }
