@@ -39,6 +39,7 @@ type pellet struct {
 
 var pelletMap = make(map[int]pellet)
 
+// initializePelletMap fills pelletMap with pelletCount pellets at random positions. ID values are just assigned consecutively from 0.
 func initializePelletMap() {
 	for i := range pelletCount {
 		thisPellet := pellet{
@@ -97,7 +98,8 @@ func main() {
 	}
 }
 
-// inputChan: for managing client joins/leaves and cursor position updates (receiving)
+// GameTickerLoop owns all game state and runs forever. It receives join, leave, and cursor messages from inputChan and applies them accordingly.
+// It sends each player state updates (~30/sec) and decays large blobs once per second.
 func GameTickerLoop(inputChan <-chan ClientMsg) {
 	// ~30 ticks/s
 	ticker := time.NewTicker(time.Millisecond * 33)
@@ -152,6 +154,7 @@ func GameTickerLoop(inputChan <-chan ClientMsg) {
 	}
 }
 
+// wsHandler upgrades the request to a WebSocket, registers the new player with the ticker loop and writes each ClientUpdate to the conn.
 func wsHandler(w http.ResponseWriter, r *http.Request) {
 	log.Println("WS path hit")
 	conn, err := wsUpgrader.Upgrade(w, r, nil)
@@ -183,7 +186,8 @@ func wsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Adds a joining player, removes a leaving player + closes their update channel, or update's the player's cursor target
+// handleClientMsg applies a ClientMsg to the game state.
+// A join msg adds the player at a random position, a leave msg removes the player and closes their update channel. Anything else updates the player's cursor target.
 func handleClientMsg(msg ClientMsg, playerMap map[int64]player, updateChansMap map[int64]chan ClientUpdate) {
 	if msg.isJoining {
 		updateChansMap[msg.id] = msg.updateChan
@@ -211,12 +215,13 @@ func handleClientMsg(msg ClientMsg, playerMap map[int64]player, updateChansMap m
 	}
 }
 
-// Helper to calculate step size based on R of blob
+// stepSizeFor returns the distance a blob of radius r moves per tick. The step size shrinks as the blob grows.
 func stepSizeFor(r int) float64 {
 	return stepSize * math.Sqrt(float64(initialPlayerRadius)/float64(r))
 }
 
-// Move player's blob towards their cursor position
+// moveBlob returns a player's blob position after one step toward its cursor target and clamps it within the world borders.
+// If the target is closer than one step, the blob snaps to it.
 func moveBlob(p player) posUpdate {
 	xDist := p.cursorTarget.X - p.blobPosition.X
 	yDist := p.cursorTarget.Y - p.blobPosition.Y
@@ -248,7 +253,8 @@ func moveBlob(p player) posUpdate {
 	return thisPlayerBlob
 }
 
-// Eat every pellet within distance of this client blob's radius and increase the client's radius size
+// eatPellets eats any pellets within a blob's radius by removing them from the map and growing the blob's r by 1 per pellet, up to maxPlayerRadius.
+// It returns the number of pellets eaten so the same amount can be respawned.
 func eatPellets(blob *posUpdate) int {
 	pelletsEaten := 0
 
@@ -265,7 +271,7 @@ func eatPellets(blob *posUpdate) int {
 	return pelletsEaten
 }
 
-// Replace each of the eaten pellets with new one in random position
+// respawnPellets adds pelletsEaten new pellets at random positions starting at ID nextPelletId and returns the next unused ID.
 func respawnPellets(pelletsEaten, nextPelletId int) int {
 	for range pelletsEaten {
 		nextPellet := pellet{
@@ -280,7 +286,8 @@ func respawnPellets(pelletsEaten, nextPelletId int) int {
 	return nextPelletId
 }
 
-// Updates player state in the playerMap when conditions are met for larger blob eating smaller
+// eatPlayers marks a player dead by updating their state when a bigger living blob's radius covers its center.
+// The eater gains half the prey's radius, up to maxPlayerRadius.
 func eatPlayers(playerMap map[int64]player) {
 	// Larger playerBlob eats smaller playerBlob
 	for eaterId := range playerMap {
@@ -312,7 +319,7 @@ func eatPlayers(playerMap map[int64]player) {
 	}
 }
 
-// Blob radius decays once exceeding the decayStartRadius at a rate of ~1% of current radius
+// decayBlobs shrinks each living blob larger than decayStartRadius by decayPercent of its radius (at least 1).
 func decayBlobs(playerMap map[int64]player) {
 	for playerId, player := range playerMap {
 		if !player.isDead {
@@ -325,12 +332,12 @@ func decayBlobs(playerMap map[int64]player) {
 	}
 }
 
-// Builds map of every player's position for ClientUpdate
+// buildBlobsMap builds and returns the map of every living player's position for client updates, keyed by player ID.
 func buildBlobsMap(playerMap map[int64]player) map[int64]posUpdate {
 	AllBlobs := make(map[int64]posUpdate)
 	for playerId, player := range playerMap {
 
-		// Dead players aren't drawn for anyone so they're omitted from the AllBlobs in the clients' updates
+		// Dead players aren't drawn for anyone so they're omitted from AllBlobs in the clients' updates
 		if player.isDead {
 			continue
 		}
@@ -346,7 +353,8 @@ func buildBlobsMap(playerMap map[int64]player) map[int64]posUpdate {
 	return AllBlobs
 }
 
-// Sends the updated players to each player's channel
+// sendPlayerUpdates sends each player a ClientUpdate on their respective update channel.
+// If a player's channel is full, the update is dropped instead of blocking the loop.
 func sendPlayerUpdates(playerMap map[int64]player, updateChansMap map[int64]chan ClientUpdate, pelletMapCopy map[int]pellet, allBlobs map[int64]posUpdate) {
 	for playerId, player := range playerMap {
 		thisClientUpdate := ClientUpdate{
@@ -365,6 +373,8 @@ func sendPlayerUpdates(playerMap map[int64]player, updateChansMap map[int64]chan
 	}
 }
 
+// clientPosReadLoop reads cursor positions from conn (respective client connection) and forwards them to updateChan for processing.
+// On a failed read it sends a leave message for the player and exits.
 func clientPosReadLoop(conn *websocket.Conn, thisPlayerId int64, updateChan chan<- ClientMsg) {
 	for {
 		thisPosUpdate := posUpdate{}
@@ -391,7 +401,7 @@ func clientPosReadLoop(conn *websocket.Conn, thisPlayerId int64, updateChan chan
 	}
 }
 
-// Clamp blob position to map borders for X, Y
+// clampPlayerBlob keeps playerBlob's X and Y within [0, worldSize] to prevent traveling outside the map.
 func clampPlayerBlob(playerBlob *posUpdate) {
 	if playerBlob.X < 0 {
 		playerBlob.X = 0
@@ -406,7 +416,7 @@ func clampPlayerBlob(playerBlob *posUpdate) {
 	}
 }
 
-// Calculates distance between 2 points using pythagorean
+// distance returns the distance between (x1, y1) and (x2, y2) using pythagorean.
 func distance(x1, y1, x2, y2 int) float64 {
 	xDist := x2 - x1
 	yDist := y2 - y1
