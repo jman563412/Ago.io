@@ -66,10 +66,11 @@ type posUpdate struct {
 }
 
 type ClientUpdate struct {
-	Pellets   map[int]pellet
-	PlayerPos posUpdate
-	AllBlobs  map[int64]posUpdate
-	IsDead    bool
+	Pellets          map[int]pellet
+	PlayerPos        posUpdate
+	AllBlobs         map[int64]posUpdate
+	IsDead           bool
+	RoundSecondsLeft int
 }
 
 type ClientMsg struct {
@@ -108,6 +109,8 @@ func GameTickerLoop(inputChan <-chan ClientMsg) {
 	decayTicker := time.NewTicker(time.Second)
 
 	roundTicker := time.NewTicker(roundDuration)
+
+	roundEndsAt := time.Now().Add(roundDuration)
 
 	// map of client id -> update chan is for blob location + pellet updates (sending)
 	updateChansMap := make(map[int64]chan ClientUpdate)
@@ -150,11 +153,14 @@ func GameTickerLoop(inputChan <-chan ClientMsg) {
 
 			AllBlobs := buildBlobsMap(playerMap)
 
-			sendPlayerUpdates(playerMap, updateChansMap, pelletMapCopy, AllBlobs)
+			roundSecondsLeft := int(time.Until(roundEndsAt).Seconds())
+
+			sendPlayerUpdates(playerMap, updateChansMap, pelletMapCopy, AllBlobs, roundSecondsLeft)
 		case <-decayTicker.C:
 			decayBlobs(playerMap)
 		case <-roundTicker.C:
 			resetRound(playerMap)
+			roundEndsAt = time.Now().Add(roundDuration)
 		}
 	}
 }
@@ -356,13 +362,14 @@ func buildBlobsMap(playerMap map[int64]player) map[int64]posUpdate {
 
 // sendPlayerUpdates sends each player a ClientUpdate on their respective update channel.
 // If a player's channel is full, the update is dropped instead of blocking the loop.
-func sendPlayerUpdates(playerMap map[int64]player, updateChansMap map[int64]chan ClientUpdate, pelletMapCopy map[int]pellet, allBlobs map[int64]posUpdate) {
+func sendPlayerUpdates(playerMap map[int64]player, updateChansMap map[int64]chan ClientUpdate, pelletMapCopy map[int]pellet, allBlobs map[int64]posUpdate, roundSecondsLeft int) {
 	for playerId, player := range playerMap {
 		thisClientUpdate := ClientUpdate{
 			pelletMapCopy,
 			player.blobPosition,
 			allBlobs,
 			player.isDead,
+			roundSecondsLeft,
 		}
 
 		thisPlayerChan := updateChansMap[playerId]

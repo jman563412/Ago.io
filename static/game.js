@@ -1,6 +1,7 @@
 // @ts-check
 const worldSize = 2000
 const pelletRadius = 30
+const showTimerAtSeconds = 300
 
 const mainCanvas = /** @type {HTMLCanvasElement} */ (document.getElementById("maincanvas"))
 
@@ -14,6 +15,9 @@ const restartButton = document.getElementById("restart")
 if (!restartButton) throw new Error("Unable to get restart button")
 // Reload the page to restart the connection loop
 restartButton.addEventListener("click", (event) => location.reload())
+
+const roundTimer = document.getElementById("roundTimer")
+if (!roundTimer) throw new Error("Unable to get round timer")
 
 let offsetX = 0
 let offsetY = 0
@@ -33,6 +37,12 @@ socket.addEventListener("message", (event) => {
     const msg = JSON.parse(event.data)
     // window.lastUpdate = msg, workaround for ts-check
     Object.assign(window, { lastUpdate: msg })
+
+    // Display MM:SS timer when showTimerAtSeconds seconds remain in the round
+    roundTimer.hidden = msg.RoundSecondsLeft > showTimerAtSeconds
+    const minutes = String(Math.floor(msg.RoundSecondsLeft / 60)).padStart(2, "0")
+    const seconds = String(msg.RoundSecondsLeft % 60).padStart(2, "0")
+    roundTimer.textContent = `${minutes}:${seconds}`
 
     const pellets = msg.Pellets
     const playerPos = msg.PlayerPos

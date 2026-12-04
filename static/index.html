@@ -16,8 +16,22 @@
         left: 50%;
         transform: translate(-50%, -50%);
     }
+
+    #roundTimer {
+        position: absolute;
+        top: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        color: red;
+        font-size: 28px;
+        font-family: sans-serif;
+        /* Gives every digit the same width to prevent timer wobble as digits change */
+        font-variant-numeric: tabular-nums;
+        font-weight: bold;
+    }
 </style>
 
 <canvas id="maincanvas"></canvas>
+<div id="roundTimer" hidden></div>
 <button id="restart" hidden>Restart</button>
 <script src="game.js"></script>
