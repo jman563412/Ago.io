@@ -16,10 +16,13 @@ import (
 const worldSize = 2000
 const pelletCount = 50
 const initialPlayerRadius = 50
-const maxPlayerRadius = 300            // 600px across, under 1/3 of the map's width
-const decayStartRadius = 100           // blob.R at which decay starts
-const decayPercent = 0.01              // Percent of blob R that is lost per second after exceeding decayStartRadius
-const roundDuration = 15 * time.Minute // Each round is 15 mins
+const maxPlayerRadius = 300                    // 600px across, under 1/3 of the map's width
+const decayStartRadius = 100                   // blob.R at which decay starts
+const decayPercent = 0.01                      // Percent of blob R that is lost per second after exceeding decayStartRadius
+const roundDuration = 15 * time.Minute         // Each round is 15 mins
+const botCount = 3                             // Bots when the bot condition is triggered
+const minHumans = 2                            // Minimum number of human players for the bots to be removed
+var botsDisabled = os.Getenv("NO_BOTS") == "1" // Env var for toggling bots, disabled during tests
 
 // Initial threshold for snapping to cursor. Also used to scale down the new step sizes as blobs grow.
 const stepSize = 5.0
@@ -56,7 +59,9 @@ func initializePelletMap() {
 type player struct {
 	cursorTarget,
 	blobPosition posUpdate
-	isDead bool
+	isDead      bool
+	isBot       bool
+	wanderUntil time.Time
 }
 
 type posUpdate struct {
@@ -126,6 +131,11 @@ func GameTickerLoop(inputChan <-chan ClientMsg) {
 		case msg := <-inputChan:
 			handleClientMsg(msg, playerMap, updateChansMap)
 		case <-ticker.C:
+			// Only players have update channels
+			syncBots(playerMap, len(updateChansMap))
+			// Update cursorTarget of bots
+			steerBots(playerMap)
+
 			// Track pellets eaten per tick so we can replace them
 			pelletsEaten := 0
 
@@ -204,9 +214,8 @@ func handleClientMsg(msg ClientMsg, playerMap map[int64]player, updateChansMap m
 		updateChansMap[msg.id] = msg.updateChan
 		initialPos := randomSpawn()
 		playerMap[msg.id] = player{
-			initialPos,
-			initialPos,
-			false,
+			cursorTarget: initialPos,
+			blobPosition: initialPos,
 		}
 		log.Println("Ticker Loop chans map has ", len(updateChansMap), " players remaining")
 	} else if msg.isLeaving {
@@ -364,6 +373,11 @@ func buildBlobsMap(playerMap map[int64]player) map[int64]posUpdate {
 // If a player's channel is full, the update is dropped instead of blocking the loop.
 func sendPlayerUpdates(playerMap map[int64]player, updateChansMap map[int64]chan ClientUpdate, pelletMapCopy map[int]pellet, allBlobs map[int64]posUpdate, roundSecondsLeft int) {
 	for playerId, player := range playerMap {
+		// Bots don't send updates so they don't have a channel
+		if player.isBot {
+			continue
+		}
+
 		thisClientUpdate := ClientUpdate{
 			pelletMapCopy,
 			player.blobPosition,
@@ -453,6 +467,70 @@ func resetRound(playerMap map[int64]player) {
 			player.blobPosition = newPosUpdate
 			player.cursorTarget = newPosUpdate
 			playerMap[playerId] = player
+		}
+	}
+}
+
+// syncBots clears bots if there are no players or >= minHumans players. Else it adds botCount bots to the map.
+func syncBots(playerMap map[int64]player, humans int) {
+	// Remove bots if there are no players or at least minHumans players
+	if humans == 0 || humans >= minHumans || botsDisabled {
+		for playerId, player := range playerMap {
+			if player.isBot {
+				delete(playerMap, playerId)
+			}
+		}
+	} else {
+		currentBotsCount := 0
+		for playerId, thisPlayer := range playerMap {
+			if thisPlayer.isBot {
+				currentBotsCount += 1
+
+				// Eaten bots respawn immediately, no restart button
+				if thisPlayer.isDead {
+					respawnPos := randomSpawn()
+					playerMap[playerId] = player{
+						cursorTarget: respawnPos,
+						blobPosition: respawnPos,
+						isBot:        true,
+					}
+				}
+			}
+		}
+
+		for range botCount - currentBotsCount {
+			botId := counter.Add(1)
+			botPos := randomSpawn()
+
+			newBot := player{
+				cursorTarget: botPos,
+				blobPosition: botPos,
+				isDead:       false,
+				isBot:        true,
+			}
+			playerMap[botId] = newBot
+		}
+	}
+}
+
+// steerBots updates the cursorTarget of all bot players by moving in a random direction for a random amount of time between 1 and 5 seconds.
+func steerBots(playerMap map[int64]player) {
+	now := time.Now()
+
+	for playerId, thisPlayer := range playerMap {
+		if thisPlayer.isBot && !thisPlayer.isDead && now.After(thisPlayer.wanderUntil) {
+
+			// Pick a random direction from 0-2pi radians
+			angle := rand.Float64() * 2 * math.Pi
+
+			// Update cursorTarget to current blob position + 1000 px in the chosen direction
+			thisPlayer.cursorTarget.X = thisPlayer.blobPosition.X + int(math.Cos(angle)*1000)
+			thisPlayer.cursorTarget.Y = thisPlayer.blobPosition.Y + int(math.Sin(angle)*1000)
+
+			// Update .wanderUntil again to wander some random amount of time between 1-5 seconds
+			thisPlayer.wanderUntil = now.Add(time.Duration(1000+rand.Intn(4001)) * time.Millisecond)
+
+			playerMap[playerId] = thisPlayer
 		}
 	}
 }
