@@ -513,13 +513,27 @@ func syncBots(playerMap map[int64]player, humans int) {
 	}
 }
 
-// steerBots updates the cursorTarget of all bot players by moving in a random direction for a random amount of time between 1 and 5 seconds.
+// steerBots updates the cursorTarget of every living bot player to either steer to its nearest smaller blob or to move in a random direction for a random amount of time between 1 and 5 seconds.
 func steerBots(playerMap map[int64]player) {
 	now := time.Now()
 
 	for playerId, thisPlayer := range playerMap {
-		if thisPlayer.isBot && !thisPlayer.isDead && now.After(thisPlayer.wanderUntil) {
+		if !thisPlayer.isBot || thisPlayer.isDead {
+			continue
+		}
 
+		// Steer bots towards the nearest smaller blob, if there is one.
+		nearestSmaller, found := nearestSmallerBlob(playerMap, playerId)
+		if found {
+			thisPlayer.cursorTarget.X = nearestSmaller.X
+			thisPlayer.cursorTarget.Y = nearestSmaller.Y
+			playerMap[playerId] = thisPlayer
+			// Don't wander around if a smaller blob was found.
+			continue
+		}
+
+		// Wander around randomly if there are no smaller blobs found.
+		if now.After(thisPlayer.wanderUntil) {
 			// Pick a random direction from 0-2pi radians
 			angle := rand.Float64() * 2 * math.Pi
 
@@ -533,4 +547,25 @@ func steerBots(playerMap map[int64]player) {
 			playerMap[playerId] = thisPlayer
 		}
 	}
+}
+
+// nearestSmallerBlob returns the position of the nearest blob that is living and smaller than the given bot's blob, and it returns a bool representing whether a smaller blob was actually found.
+func nearestSmallerBlob(playerMap map[int64]player, botId int64) (posUpdate, bool) {
+	thisBot := playerMap[botId]
+	var selectedPlayer player
+	found := false
+	dist := math.Inf(1)
+
+	for thisPlayerId, thisPlayer := range playerMap {
+		if thisPlayerId != botId && !thisPlayer.isDead && thisPlayer.blobPosition.R < thisBot.blobPosition.R {
+			distToPlayer := distance(thisPlayer.blobPosition.X, thisPlayer.blobPosition.Y, thisBot.blobPosition.X, thisBot.blobPosition.Y)
+			if distToPlayer < dist {
+				dist = distToPlayer
+				selectedPlayer = thisPlayer
+				found = true
+			}
+		}
+	}
+
+	return selectedPlayer.blobPosition, found
 }
