@@ -22,6 +22,7 @@ const decayPercent = 0.01                      // Percent of blob R that is lost
 const roundDuration = 15 * time.Minute         // Each round is 15 mins
 const botCount = 3                             // Bots when the bot condition is triggered
 const minHumans = 2                            // Minimum number of human players for the bots to be removed
+const fleeRadius = 400                         // Bot only runs from larger blobs that are within this many pixels
 var botsDisabled = os.Getenv("NO_BOTS") == "1" // Env var for toggling bots, disabled during tests
 
 // Initial threshold for snapping to cursor. Also used to scale down the new step sizes as blobs grow.
@@ -513,7 +514,8 @@ func syncBots(playerMap map[int64]player, humans int) {
 	}
 }
 
-// steerBots updates the cursorTarget of every living bot player to either steer to its nearest smaller blob or to move in a random direction for a random amount of time between 1 and 5 seconds.
+// steerBots updates the cursorTarget of every living bot player.
+// In order of priority, steerBots either 1: Steers towards the nearest living smaller blob 2: Steers away from the nearest larger blob within fleeRadius or 3: Moves the bots in a random direction for a random amount of time between 1 and 5 seconds.
 func steerBots(playerMap map[int64]player) {
 	now := time.Now()
 
@@ -528,11 +530,27 @@ func steerBots(playerMap map[int64]player) {
 			thisPlayer.cursorTarget.X = nearestSmaller.X
 			thisPlayer.cursorTarget.Y = nearestSmaller.Y
 			playerMap[playerId] = thisPlayer
-			// Don't wander around if a smaller blob was found.
+			// Don't flee or wander around if a smaller blob was found.
 			continue
 		}
 
-		// Wander around randomly if there are no smaller blobs found.
+		// Steer bots away from the nearest larger blob if one is within fleeRadius.
+		nearestLarger, found := nearestLargerBlob(playerMap, playerId)
+		if found {
+			dx := thisPlayer.blobPosition.X - nearestLarger.X
+			dy := thisPlayer.blobPosition.Y - nearestLarger.Y
+			dist := math.Hypot(float64(dx), float64(dy))
+
+			if dist > 0 {
+				thisPlayer.cursorTarget.X = thisPlayer.blobPosition.X + int(float64(dx)/dist*1000)
+				thisPlayer.cursorTarget.Y = thisPlayer.blobPosition.Y + int(float64(dy)/dist*1000)
+				playerMap[playerId] = thisPlayer
+				// Don't wander around if a larger blob is within fleeRadius.
+				continue
+			}
+		}
+
+		// Wander around randomly if there are no smaller blobs on the map or larger blobs within fleeRadius.
 		if now.After(thisPlayer.wanderUntil) {
 			// Pick a random direction from 0-2pi radians
 			angle := rand.Float64() * 2 * math.Pi
@@ -560,6 +578,27 @@ func nearestSmallerBlob(playerMap map[int64]player, botId int64) (posUpdate, boo
 		if thisPlayerId != botId && !thisPlayer.isDead && thisPlayer.blobPosition.R < thisBot.blobPosition.R {
 			distToPlayer := distance(thisPlayer.blobPosition.X, thisPlayer.blobPosition.Y, thisBot.blobPosition.X, thisBot.blobPosition.Y)
 			if distToPlayer < dist {
+				dist = distToPlayer
+				selectedPlayer = thisPlayer
+				found = true
+			}
+		}
+	}
+
+	return selectedPlayer.blobPosition, found
+}
+
+// nearestLargerBlob returns the position of the nearest blob that is living, larger than the given bot's blob, and within fleeRadius. It also returns a bool representing whether a larger blob was actually found.
+func nearestLargerBlob(playerMap map[int64]player, botId int64) (posUpdate, bool) {
+	thisBot := playerMap[botId]
+	var selectedPlayer player
+	found := false
+	dist := math.Inf(1)
+
+	for thisPlayerId, thisPlayer := range playerMap {
+		if thisPlayerId != botId && !thisPlayer.isDead && thisPlayer.blobPosition.R > thisBot.blobPosition.R {
+			distToPlayer := distance(thisPlayer.blobPosition.X, thisPlayer.blobPosition.Y, thisBot.blobPosition.X, thisBot.blobPosition.Y)
+			if distToPlayer < dist && distToPlayer < fleeRadius {
 				dist = distToPlayer
 				selectedPlayer = thisPlayer
 				found = true
