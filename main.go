@@ -16,14 +16,15 @@ import (
 const worldSize = 2000
 const pelletCount = 50
 const initialPlayerRadius = 50
-const maxPlayerRadius = 300                    // 600px across, under 1/3 of the map's width
-const decayStartRadius = 100                   // blob.R at which decay starts
-const decayPercent = 0.01                      // Percent of blob R that is lost per second after exceeding decayStartRadius
-const roundDuration = 15 * time.Minute         // Each round is 15 mins
-const botCount = 3                             // Bots when the bot condition is triggered
-const minHumans = 2                            // Minimum number of human players for the bots to be removed
-const fleeRadius = 400                         // Bot only runs from larger blobs that are within this many pixels
-var botsDisabled = os.Getenv("NO_BOTS") == "1" // Env var for toggling bots, disabled during tests
+const decayPercent = 0.01                                                 // Percent of blob mass that is lost per second after exceeding decayStartMass
+const initialPlayerMass = initialPlayerRadius * initialPlayerRadius / 100 // Starting mass of a new blob, (radiusFor(50 * 50 / 100 = 25) currently gives an R of 50)
+const decayStartMass = 100                                                // Threshold where mass decay starts (radiusFor(100) gives an R of 100)
+const maxPlayerMass = 900                                                 // Maximum mass a blob can reach (radiusFor(900) gives an R of 300)
+const roundDuration = 15 * time.Minute                                    // Each round is 15 mins
+const botCount = 3                                                        // Bots when the bot condition is triggered
+const minHumans = 2                                                       // Minimum number of human players for the bots to be removed
+const fleeRadius = 400                                                    // Bot only runs from larger blobs that are within this many pixels
+var botsDisabled = os.Getenv("NO_BOTS") == "1"                            // Env var for toggling bots, disabled during tests
 
 // Initial threshold for snapping to cursor. Also used to scale down the new step sizes as blobs grow.
 const stepSize = 5.0
@@ -60,6 +61,7 @@ func initializePelletMap() {
 type player struct {
 	cursorTarget,
 	blobPosition posUpdate
+	mass        float64
 	isDead      bool
 	isBot       bool
 	wanderUntil time.Time
@@ -147,10 +149,9 @@ func GameTickerLoop(inputChan <-chan ClientMsg) {
 					continue
 				}
 
-				thisPlayerBlob := moveBlob(thisPlayer)
-				pelletsEaten += eatPellets(&thisPlayerBlob)
+				thisPlayer.blobPosition = moveBlob(thisPlayer)
+				pelletsEaten += eatPellets(&thisPlayer)
 
-				thisPlayer.blobPosition = thisPlayerBlob
 				playerMap[playerId] = thisPlayer
 			}
 
@@ -217,6 +218,7 @@ func handleClientMsg(msg ClientMsg, playerMap map[int64]player, updateChansMap m
 		playerMap[msg.id] = player{
 			cursorTarget: initialPos,
 			blobPosition: initialPos,
+			mass:         initialPlayerMass,
 		}
 		log.Println("Ticker Loop chans map has ", len(updateChansMap), " players remaining")
 	} else if msg.isLeaving {
@@ -270,17 +272,18 @@ func moveBlob(p player) posUpdate {
 	return thisPlayerBlob
 }
 
-// eatPellets eats any pellets within a blob's radius by removing them from the map and growing the blob's r by 1 per pellet, up to maxPlayerRadius.
+// eatPellets eats any pellets within a blob's radius by removing them from the map and growing the blob's mass by 1 per pellet, up to maxPlayerMass.
 // It returns the number of pellets eaten so the same amount can be respawned.
-func eatPellets(blob *posUpdate) int {
+func eatPellets(p *player) int {
 	pelletsEaten := 0
 
 	for pelletId, thisPellet := range pelletMap {
-		dist := distance(blob.X, blob.Y, thisPellet.X, thisPellet.Y)
+		dist := distance(p.blobPosition.X, p.blobPosition.Y, thisPellet.X, thisPellet.Y)
 
-		if dist < float64(blob.R) {
+		if dist < float64(p.blobPosition.R) {
 			delete(pelletMap, pelletId)
-			blob.R = min(blob.R+1, maxPlayerRadius)
+			p.mass = min(p.mass+1, maxPlayerMass)
+			p.blobPosition.R = radiusFor(p.mass)
 			pelletsEaten += 1
 		}
 	}
@@ -304,7 +307,7 @@ func respawnPellets(pelletsEaten, nextPelletId int) int {
 }
 
 // eatPlayers marks a player dead by updating their state when a bigger living blob's radius covers its center.
-// The eater gains half the prey's radius, up to maxPlayerRadius.
+// The eater gains the mass of the prey, up to maxPlayerMass.
 func eatPlayers(playerMap map[int64]player) {
 	// Larger playerBlob eats smaller playerBlob
 	for eaterId := range playerMap {
@@ -325,8 +328,9 @@ func eatPlayers(playerMap map[int64]player) {
 				if dist < float64(thisEater.blobPosition.R) {
 					thisPrey.isDead = true
 
-					// Eater gains half of prey's size
-					thisEater.blobPosition.R = min(thisEater.blobPosition.R+(thisPrey.blobPosition.R/2), maxPlayerRadius)
+					// Eater gains prey's mass up to maxPlayerMass
+					thisEater.mass = min(thisEater.mass+thisPrey.mass, maxPlayerMass)
+					thisEater.blobPosition.R = radiusFor(thisEater.mass)
 
 					playerMap[eaterId] = thisEater
 					playerMap[preyId] = thisPrey
@@ -336,13 +340,14 @@ func eatPlayers(playerMap map[int64]player) {
 	}
 }
 
-// decayBlobs shrinks each living blob larger than decayStartRadius by decayPercent of its radius (at least 1).
+// decayBlobs shrinks each living blob with a mass higher than decayStartMass by decayPercent of its mass (but never below decayStartMass).
 func decayBlobs(playerMap map[int64]player) {
 	for playerId, player := range playerMap {
 		if !player.isDead {
-			if player.blobPosition.R > decayStartRadius {
-				radiusLoss := max(1, int(float64(player.blobPosition.R)*decayPercent))
-				player.blobPosition.R -= radiusLoss
+			if player.mass > decayStartMass {
+				massLoss := player.mass * decayPercent
+				player.mass = max(decayStartMass, player.mass-massLoss)
+				player.blobPosition.R = radiusFor(player.mass)
 				playerMap[playerId] = player
 			}
 		}
@@ -467,6 +472,7 @@ func resetRound(playerMap map[int64]player) {
 			newPosUpdate := randomSpawn()
 			player.blobPosition = newPosUpdate
 			player.cursorTarget = newPosUpdate
+			player.mass = initialPlayerMass
 			playerMap[playerId] = player
 		}
 	}
@@ -483,22 +489,25 @@ func syncBots(playerMap map[int64]player, humans int) {
 		}
 	} else {
 		currentBotsCount := 0
+		// Respawns any dead bots already existing in the player map
 		for playerId, thisPlayer := range playerMap {
 			if thisPlayer.isBot {
 				currentBotsCount += 1
 
 				// Eaten bots respawn immediately, no restart button
 				if thisPlayer.isDead {
-					respawnPos := randomSpawn()
+					botPos := randomSpawn()
 					playerMap[playerId] = player{
-						cursorTarget: respawnPos,
-						blobPosition: respawnPos,
+						cursorTarget: botPos,
+						blobPosition: botPos,
+						mass:         initialPlayerMass,
 						isBot:        true,
 					}
 				}
 			}
 		}
 
+		// Spawns any new bots if necessary to match botCount.
 		for range botCount - currentBotsCount {
 			botId := counter.Add(1)
 			botPos := randomSpawn()
@@ -506,6 +515,7 @@ func syncBots(playerMap map[int64]player, humans int) {
 			newBot := player{
 				cursorTarget: botPos,
 				blobPosition: botPos,
+				mass:         initialPlayerMass,
 				isDead:       false,
 				isBot:        true,
 			}
@@ -607,4 +617,12 @@ func nearestLargerBlob(playerMap map[int64]player, botId int64) (posUpdate, bool
 	}
 
 	return selectedPlayer.blobPosition, found
+}
+
+// radiusFor calculates the new radius for a blob given the mass and returns it.
+func radiusFor(mass float64) int {
+	// In agoio we treat area as 'mass'.
+	// Below formula is just area formula (area = pi * r^2) with pi dropped and / 100, solved for r.
+	// ^ This scales down the growth of r as pellets are eaten to match previous behavior. As blob mass increases the growth rate of r slows.
+	return int(math.Round(10 * math.Sqrt(mass)))
 }

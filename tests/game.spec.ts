@@ -217,8 +217,15 @@ test("bigger blob eats smaller blob", async({page}) => {
     const final = await getLastUpdate(eater)
     // Eater's lastUpdate.AllBlobs should no longer include the prey blob
     expect(Object.keys(final.AllBlobs).length).toBe(1)
-    // Eater's new radius is += (prey.R / 2) = (50 / 2 = 25) to the eater's R, >= bc eater might eat pellets along the way
-    expect(final.PlayerPos.R).toBeGreaterThanOrEqual(eaterBefore.R + 25)
+
+    // R = 10 * sqrt(mass) from radiusFor in main.go.
+    // The masses are combined, radiusFor solved for mass is the blob's R^2 / 100 
+    const eaterMass = eaterBefore.R ** 2 / 100
+    const preyMass = 50 ** 2 / 100
+    const expectedR = 10 * Math.sqrt(eaterMass + preyMass)
+    // Math.floor bc the server's radiusFor() rounds R, while tests have to work out mass from the rounded R, so derived mass here can be > true mass on the server -> expected R might be higher than the true R
+    // >= because the eater might eat pellets along the way
+    expect(final.PlayerPos.R).toBeGreaterThanOrEqual(Math.floor(expectedR))
 })
 
 test("restart button works", async({page}) => {
