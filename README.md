@@ -6,7 +6,7 @@ Welcome to Ago.io, an implementation/spin-off of agar.io. The server is written 
 ## To run:
 Project uses Go 1.27+
 
-1. Start the server: cd agoio -> go run .
+1. Start the server: cd agoio -> go run ./server
 2. Join from any web browser on http://localhost:8090. Test multiple clients by just opening a new tab.
 
 ## To test:
