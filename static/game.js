@@ -19,6 +19,9 @@ restartButton.addEventListener("click", (event) => location.reload())
 const roundTimer = document.getElementById("roundTimer")
 if (!roundTimer) throw new Error("Unable to get round timer")
 
+const leaderboard = document.getElementById("leaderboard")
+if (!leaderboard) throw new Error ("Unable to get leaderboard")
+
 let offsetX = 0
 let offsetY = 0
 let mouseCoordX = window.innerWidth / 2
@@ -43,6 +46,15 @@ socket.addEventListener("message", (event) => {
     const minutes = String(Math.floor(msg.RoundSecondsLeft / 60)).padStart(2, "0")
     const seconds = String(msg.RoundSecondsLeft % 60).padStart(2, "0")
     roundTimer.textContent = `${minutes}:${seconds}`
+
+    /** @type {{ Name: string, Mass: number}[]} */
+    const leaders = msg.Leaderboard
+    const rows = leaders.map(leader => {
+        const entry = document.createElement("li")
+        entry.textContent = `${leader.Name}: ${leader.Mass}`
+        return entry
+    })
+    leaderboard.replaceChildren(...rows)
 
     const pellets = msg.Pellets
     const playerPos = msg.PlayerPos
