@@ -11,6 +11,7 @@ type pellet struct {
 }
 
 type player struct {
+	name string
 	cursorTarget,
 	blobPosition posUpdate
 	mass        float64
@@ -31,6 +32,7 @@ type ClientUpdate struct {
 	AllBlobs         map[int64]posUpdate
 	IsDead           bool
 	RoundSecondsLeft int
+	Leaderboard      []LeaderboardEntry
 }
 
 type ClientMsg struct {
@@ -39,4 +41,9 @@ type ClientMsg struct {
 	isLeaving  bool
 	updateChan chan ClientUpdate
 	cursorPos  posUpdate
+}
+
+type LeaderboardEntry struct {
+	Name string
+	Mass int
 }

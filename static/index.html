@@ -29,9 +29,23 @@
         font-variant-numeric: tabular-nums;
         font-weight: bold;
     }
+
+    #leaderboard {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        color: white;
+        font-size: 18px;
+        font-family: sans-serif;
+        font-variant-numeric: tabular-nums;
+        font-weight: bold;
+        /* Removes default browser margin from list */
+        margin: 0;
+    }
 </style>
 
 <canvas id="maincanvas"></canvas>
 <div id="roundTimer" hidden></div>
+<ol id="leaderboard"></ol>
 <button id="restart" hidden>Restart</button>
 <script src="game.js"></script>

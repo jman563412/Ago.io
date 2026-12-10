@@ -16,6 +16,7 @@ type ClientUpdate = {
     PlayerPos: PosUpdate,
     AllBlobs: Record<string, PosUpdate>, // JSON object keys are always strings
     IsDead: boolean,
+    Leaderboard: { Name: string, Mass: number }[],
 }
 type Pos = {
     X: number,
@@ -277,4 +278,28 @@ test("restart button works", async({page}) => {
         return Array.from(data)
     })
     expect(centerPixel).toEqual([255, 0, 0, 255])
+})
+
+test("leaderboard ranks by highest mass", async({page}) => {
+    // Same initial setup as bigger eats smaller test
+    const eater = page
+    await joinGame(eater)
+
+    const lastUpdate = await getLastUpdate(eater)
+    const nearestPellet = await getNearestPellet(eater, lastUpdate)
+    await waitUntilPelletEaten(eater, nearestPellet)
+
+    await eater.mouse.move(640, 360)
+
+    // A second player joins, leaderboard should update.
+    const second = await page.context().newPage()
+    await joinGame(second)
+
+    // 2 players so leaderboard should have 2 entries
+    await expect(page.locator("#leaderboard li")).toHaveCount(2)
+    const board = (await getLastUpdate(page)).Leaderboard
+    // Mass values on leaderboard should update correctly
+    expect(board[0].Mass).toBeGreaterThan(25)
+    // First leaderboard row should never have a mass lower than subsequent rows
+    expect(board[0].Mass).toBeGreaterThanOrEqual(board[1].Mass)
 })

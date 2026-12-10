@@ -26,6 +26,7 @@ func syncBots(playerMap map[int64]player, humans int) {
 				if thisPlayer.isDead {
 					botPos := randomSpawn()
 					playerMap[playerId] = player{
+						name:         thisPlayer.name,
 						cursorTarget: botPos,
 						blobPosition: botPos,
 						mass:         initialPlayerMass,
@@ -41,6 +42,7 @@ func syncBots(playerMap map[int64]player, humans int) {
 			botPos := randomSpawn()
 
 			newBot := player{
+				name:         randomName(),
 				cursorTarget: botPos,
 				blobPosition: botPos,
 				mass:         initialPlayerMass,

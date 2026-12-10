@@ -20,6 +20,7 @@ const botCount = 3                                                        // Bot
 const minHumans = 2                                                       // Minimum number of human players for the bots to be removed
 const fleeRadius = 400                                                    // Bot only runs from larger blobs that are within this many pixels
 var botsDisabled = os.Getenv("NO_BOTS") == "1"                            // Env var for toggling bots, disabled during tests
+const leaderBoardSize = 5                                                 // How many players with the highest masses are shown on the leaderboard
 
 // Initial threshold for snapping to cursor. Also used to scale down the new step sizes as blobs grow.
 const stepSize = 5.0

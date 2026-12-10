@@ -58,6 +58,8 @@ func GameTickerLoop(inputChan <-chan ClientMsg) {
 
 			eatPlayers(playerMap)
 
+			leaderboard := buildLeaderBoard(playerMap)
+
 			// Avoid data race from concurrent pelletmap deletes and writes to clients by just giving clients a copy
 			pelletMapCopy := make(map[int]pellet)
 			maps.Copy(pelletMapCopy, pelletMap)
@@ -66,7 +68,7 @@ func GameTickerLoop(inputChan <-chan ClientMsg) {
 
 			roundSecondsLeft := int(time.Until(roundEndsAt).Seconds())
 
-			sendPlayerUpdates(playerMap, updateChansMap, pelletMapCopy, AllBlobs, roundSecondsLeft)
+			sendPlayerUpdates(playerMap, updateChansMap, pelletMapCopy, AllBlobs, roundSecondsLeft, leaderboard)
 		case <-decayTicker.C:
 			decayBlobs(playerMap)
 		case <-roundTicker.C:
@@ -83,6 +85,7 @@ func handleClientMsg(msg ClientMsg, playerMap map[int64]player, updateChansMap m
 		updateChansMap[msg.id] = msg.updateChan
 		initialPos := randomSpawn()
 		playerMap[msg.id] = player{
+			name:         randomName(),
 			cursorTarget: initialPos,
 			blobPosition: initialPos,
 			mass:         initialPlayerMass,

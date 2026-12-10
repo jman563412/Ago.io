@@ -1,0 +1,57 @@
+package main
+
+import (
+	"cmp"
+	"math/rand"
+	"slices"
+)
+
+var adjectives = []string{"funny", "silly", "ugly", "pretty", "nasty", "prosperous", "talented", "cynical", "rude", "beautiful", "defiant", "handsome", "rich", "super", "tasty"}
+var nouns = []string{"gopher", "fox", "rabbit", "wolf", "lion", "goose", "raccoon", "walrus", "guy", "clown", "joker", "wizard", "potato", "pickle"}
+
+// randomName builds a random name by combining a random adjective with a random noun.
+func randomName() string {
+	selectedAdjective := adjectives[rand.Intn(len(adjectives))]
+	selectedNoun := nouns[rand.Intn(len(nouns))]
+
+	return selectedAdjective + " " + selectedNoun
+}
+
+// buildLeaderBoard builds the list of LeaderboardEntry for rendering on the client.
+// The leaderboard contains the top leaderBoardSize living players with the highest mass first.
+func buildLeaderBoard(playerMap map[int64]player) []LeaderboardEntry {
+	ids := []int64{}
+
+	// We need ID list of only living players/bots.
+	for playerId, thisPlayer := range playerMap {
+		if !thisPlayer.isDead {
+			ids = append(ids, playerId)
+		}
+	}
+
+	slices.SortFunc(ids, func(a, b int64) int {
+		playerA := playerMap[a]
+		playerB := playerMap[b]
+
+		// Sorting by mass (highest mass goes first)
+		if playerA.mass != playerB.mass {
+			return cmp.Compare(playerB.mass, playerA.mass)
+		}
+
+		// If the masses are the same, we just compare their ids to avoid reshuffling.
+		return cmp.Compare(a, b)
+	})
+
+	entries := []LeaderboardEntry{}
+	// Only add up to the leaderBoardSize number of entries
+	for i := range min(len(ids), leaderBoardSize) {
+		thisId := ids[i]
+		thisPlayer := playerMap[thisId]
+		entries = append(entries, LeaderboardEntry{
+			Name: thisPlayer.name,
+			Mass: int(thisPlayer.mass),
+		})
+	}
+
+	return entries
+}
