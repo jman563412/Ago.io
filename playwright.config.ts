@@ -19,7 +19,7 @@ export default defineConfig({
   // Starts the Go server before the tests and stops it after.
   // Runs from the repo root, which the server needs to find ./static
   webServer: {
-    command: "go run .",
+    command: "go run ./server",
     url: `http://localhost:${port}`,
     env: { PORT: String(port), NO_BOTS: "1" },
     reuseExistingServer: false,

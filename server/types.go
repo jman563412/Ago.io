@@ -1,0 +1,42 @@
+package main
+
+import (
+	"time"
+)
+
+type pellet struct {
+	Id,
+	X,
+	Y int
+}
+
+type player struct {
+	cursorTarget,
+	blobPosition posUpdate
+	mass        float64
+	isDead      bool
+	isBot       bool
+	wanderUntil time.Time
+}
+
+type posUpdate struct {
+	X,
+	Y,
+	R int
+}
+
+type ClientUpdate struct {
+	Pellets          map[int]pellet
+	PlayerPos        posUpdate
+	AllBlobs         map[int64]posUpdate
+	IsDead           bool
+	RoundSecondsLeft int
+}
+
+type ClientMsg struct {
+	id         int64
+	isJoining  bool
+	isLeaving  bool
+	updateChan chan ClientUpdate
+	cursorPos  posUpdate
+}
