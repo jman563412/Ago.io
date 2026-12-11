@@ -4,26 +4,30 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"sync/atomic"
 	"time"
 )
 
-const worldSize = 2000
-const pelletCount = 50
+var worldSize = worldSizeFromEnv()
+
+const areaPerPellet = 80000                             // Based on the original ratio of map size to pellet count: (2000 * 2000) / 50 = 80000 area per pellet
+var pelletCount = worldSize * worldSize / areaPerPellet // Pellet count scales with map size. Total pellets = total map area / areaPerPellet
+
 const initialPlayerRadius = 50
-const decayPercent = 0.01                                                 // Percent of blob mass that is lost per second after exceeding decayStartMass
-const initialPlayerMass = initialPlayerRadius * initialPlayerRadius / 100 // Starting mass of a new blob, (radiusFor(50 * 50 / 100 = 25) currently gives an R of 50)
+const decayPercent = 0.002                                                // Percent of blob mass that is lost per second after exceeding decayStartMass
+const initialPlayerMass = initialPlayerRadius * initialPlayerRadius / 100 // Starting mass, worked out from radiusFor() -> radius = 10 * sqrt(mass) -> mass = radius^2 / 100
 const decayStartMass = 100                                                // Threshold where mass decay starts (radiusFor(100) gives an R of 100)
 const maxPlayerMass = 900                                                 // Maximum mass a blob can reach (radiusFor(900) gives an R of 300)
 const roundDuration = 15 * time.Minute                                    // Each round is 15 mins
-const botCount = 3                                                        // Bots when the bot condition is triggered
-const minHumans = 2                                                       // Minimum number of human players for the bots to be removed
+const minBlobs = 25                                                       // The minimum number of blobs on the map, bots + humans
 const fleeRadius = 400                                                    // Bot only runs from larger blobs that are within this many pixels
 var botsDisabled = os.Getenv("NO_BOTS") == "1"                            // Env var for toggling bots, disabled during tests
 const leaderBoardSize = 5                                                 // How many players with the highest masses are shown on the leaderboard
+const viewDistance = 2000                                                 // Distance that players can view around their blob's center
 
 // Initial threshold for snapping to cursor. Also used to scale down the new step sizes as blobs grow.
-const stepSize = 5.0
+const stepSize = 12.5
 
 // Client ID generator
 var counter atomic.Int64
@@ -48,4 +52,20 @@ func main() {
 	if err != nil {
 		log.Fatalf("Server error: %s", err)
 	}
+}
+
+// worldSizeFromEnv pulls the WORLD_SIZE env var to determine the size of the map length and width, else it defaults to 14000.
+func worldSizeFromEnv() int {
+	w := os.Getenv("WORLD_SIZE")
+
+	if w == "" {
+		return 14000
+	}
+
+	wSize, err := strconv.Atoi(w)
+	if err != nil {
+		log.Fatalf("Bad value for env var WORLD_SIZE: %s", w)
+	}
+
+	return wSize
 }

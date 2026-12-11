@@ -1,6 +1,5 @@
 // @ts-check
-const worldSize = 2000
-const pelletRadius = 30
+const pelletRadius = 15
 const showTimerAtSeconds = 300
 
 const mainCanvas = /** @type {HTMLCanvasElement} */ (document.getElementById("maincanvas"))
@@ -40,6 +39,8 @@ socket.addEventListener("message", (event) => {
     const msg = JSON.parse(event.data)
     // window.lastUpdate = msg, workaround for ts-check
     Object.assign(window, { lastUpdate: msg })
+
+    const worldSize = msg.WorldSize
 
     // Display MM:SS timer when showTimerAtSeconds seconds remain in the round
     roundTimer.hidden = msg.RoundSecondsLeft > showTimerAtSeconds
