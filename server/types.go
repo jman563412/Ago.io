@@ -33,6 +33,7 @@ type ClientUpdate struct {
 	IsDead           bool
 	RoundSecondsLeft int
 	Leaderboard      []LeaderboardEntry
+	WorldSize        int
 }
 
 type ClientMsg struct {

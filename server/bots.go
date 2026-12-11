@@ -6,16 +6,17 @@ import (
 	"time"
 )
 
-// syncBots clears bots if there are no players or >= minHumans players. Else it adds botCount bots to the map.
+// syncBots clears bots if there are no players or bots are disabled. Else it adds/removes bots until there are minBlobs blobs in total (humans + bots).
 func syncBots(playerMap map[int64]player, humans int) {
-	// Remove bots if there are no players or at least minHumans players
-	if humans == 0 || humans >= minHumans || botsDisabled {
+	// Remove all bots if there are no players or bots are disabled
+	if humans == 0 || botsDisabled {
 		for playerId, player := range playerMap {
 			if player.isBot {
 				delete(playerMap, playerId)
 			}
 		}
 	} else {
+		botsNeeded := minBlobs - humans
 		currentBotsCount := 0
 		// Respawns any dead bots already existing in the player map
 		for playerId, thisPlayer := range playerMap {
@@ -36,8 +37,16 @@ func syncBots(playerMap map[int64]player, humans int) {
 			}
 		}
 
-		// Spawns any new bots if necessary to match botCount.
-		for range botCount - currentBotsCount {
+		// If we have too many bots, remove them until there are botsNeeded left.
+		for playerId, thisPlayer := range playerMap {
+			if thisPlayer.isBot && currentBotsCount > botsNeeded {
+				delete(playerMap, playerId)
+				currentBotsCount -= 1
+			}
+		}
+
+		// Spawns any new bots if necessary to match botsNeeded.
+		for range botsNeeded - currentBotsCount {
 			botId := counter.Add(1)
 			botPos := randomSpawn()
 
@@ -95,9 +104,9 @@ func steerBots(playerMap map[int64]player) {
 			// Pick a random direction from 0-2pi radians
 			angle := rand.Float64() * 2 * math.Pi
 
-			// Update cursorTarget to current blob position + 1000 px in the chosen direction
-			thisPlayer.cursorTarget.X = thisPlayer.blobPosition.X + int(math.Cos(angle)*1000)
-			thisPlayer.cursorTarget.Y = thisPlayer.blobPosition.Y + int(math.Sin(angle)*1000)
+			// Update cursorTarget to current blob position + 2500 px in the chosen direction
+			thisPlayer.cursorTarget.X = thisPlayer.blobPosition.X + int(math.Cos(angle)*2500)
+			thisPlayer.cursorTarget.Y = thisPlayer.blobPosition.Y + int(math.Sin(angle)*2500)
 
 			// Update .wanderUntil again to wander some random amount of time between 1-5 seconds
 			thisPlayer.wanderUntil = now.Add(time.Duration(1000+rand.Intn(4001)) * time.Millisecond)

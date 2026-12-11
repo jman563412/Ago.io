@@ -21,7 +21,7 @@ export default defineConfig({
   webServer: {
     command: "go run ./server",
     url: `http://localhost:${port}`,
-    env: { PORT: String(port), NO_BOTS: "1" },
+    env: { PORT: String(port), NO_BOTS: "1", WORLD_SIZE: "2000"},
     reuseExistingServer: false,
     timeout: 60_000,
   },

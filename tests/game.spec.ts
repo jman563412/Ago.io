@@ -80,7 +80,7 @@ async function waitUntilPelletEaten(page: Page, target: Pellet) {
         }
 
         expect(update.Pellets[target.Id]).toBeUndefined()
-    }).toPass({timeout: 15_000, intervals: [100]})
+    }).toPass({timeout: 10_000, intervals: [100]})
 }
 
 // Continue steering eater blob to prey blob until IsDead from prey blob's updates is set true
@@ -94,7 +94,7 @@ async function waitUntilPreyEaten(eaterPage: Page, preyPage: Page) {
         }
 
         expect(preyLastUpdate.IsDead).toBe(true)
-    }).toPass({timeout: 25_000, intervals: [100]}) // worst case time is opposite corners, 2830px = ~19 seconds
+    }).toPass({timeout: 15_000, intervals: [100]}) // worst case time is opposite corners, 2830px / 375px per second = ~7.5 seconds
 }
 
 // Helper to join game plus handle chromium mousemove on page load
@@ -126,9 +126,9 @@ test("blob moves toward cursor", async({page}) => {
     // Read end position
     const endPos = await getLastPlayerPos(page)
 
-    // Every 33ms tick we move 5 pixels (const stepSize = 5.0), ~150px/s
-    // measured 145–150 pixels locally; lower assertion value if it flakes on CI
-    expect((endPos.X - startPos.X) * direction).toBeGreaterThanOrEqual(130)
+    // Every 33ms tick we move 12.5 pixels at startin size (const stepSize = 12.5), ~375px/s
+    // measured 348-390 pixels locally
+    expect((endPos.X - startPos.X) * direction).toBeGreaterThanOrEqual(325)
     // Mouse is level with the blob (screen Y 360), so yDist is 0 and Y never changes
     expect(endPos.Y).toBe(startPos.Y)
 })
@@ -140,10 +140,10 @@ test("blob stops at map edge", async({page}) => {
 
     await page.mouse.move(940, 360)
 
-    // The trip from spawn coords [0, 2000] to map border (x = 2000) is ~150 px/s so ~13.3 seconds worst case
+    // The trip from spawn coords [0, 2000] to map border (x = 2000) is ~375 px/s so ~5.3 seconds worst case
     await expect.poll(
         () => getLastUpdate(page).then(update => update.PlayerPos.X),
-        {timeout: 15000},
+        {timeout: 10000},
     ).toBe(2000)
 
     // Wait some more after hitting edge of the map, pos.X should stay the same and not go outside map
@@ -219,7 +219,7 @@ test("bigger blob eats smaller blob", async({page}) => {
     // Eater's lastUpdate.AllBlobs should no longer include the prey blob
     expect(Object.keys(final.AllBlobs).length).toBe(1)
 
-    // R = 10 * sqrt(mass) from radiusFor in main.go.
+    // R = 10 * sqrt(mass) from radiusFor in blobs.go.
     // The masses are combined, radiusFor solved for mass is the blob's R^2 / 100 
     const eaterMass = eaterBefore.R ** 2 / 100
     const preyMass = 50 ** 2 / 100

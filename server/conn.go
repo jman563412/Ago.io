@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+	"math"
 	"net/http"
 
 	"github.com/gorilla/websocket"
@@ -78,13 +79,36 @@ func sendPlayerUpdates(playerMap map[int64]player, updateChansMap map[int64]chan
 			continue
 		}
 
+		nearbyPellets := make(map[int]pellet)
+		nearbyBlobs := make(map[int64]posUpdate)
+
+		// Only send updates for pellets within viewDistance for the given player
+		for pelletId, thisPellet := range pelletMapCopy {
+			if math.Abs(float64(player.blobPosition.X-thisPellet.X)) <= viewDistance &&
+				math.Abs(float64(player.blobPosition.Y-thisPellet.Y)) <= viewDistance {
+				nearbyPellets[pelletId] = thisPellet
+			}
+		}
+
+		// Only send updates for blobs within viewDistance for the given player
+		for blobId, thisBlob := range allBlobs {
+			// Add the blob's radius to viewDistance so a big blob still shows when only its edge is in range (since coordinates are at the blob's center)
+			limit := float64(viewDistance + thisBlob.R)
+
+			if math.Abs(float64(player.blobPosition.X-thisBlob.X)) <= limit &&
+				math.Abs(float64(player.blobPosition.Y-thisBlob.Y)) <= limit {
+				nearbyBlobs[blobId] = thisBlob
+			}
+		}
+
 		thisClientUpdate := ClientUpdate{
-			pelletMapCopy,
+			nearbyPellets,
 			player.blobPosition,
-			allBlobs,
+			nearbyBlobs,
 			player.isDead,
 			roundSecondsLeft,
 			leaderboard,
+			worldSize,
 		}
 
 		thisPlayerChan := updateChansMap[playerId]
