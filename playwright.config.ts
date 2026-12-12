@@ -15,7 +15,12 @@ export default defineConfig({
     baseURL: `http://localhost:${port}`,
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+    // Safari's engine
+    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+  ],
   // Starts the Go server before the tests and stops it after.
   // Runs from the repo root, which the server needs to find ./static
   webServer: {
