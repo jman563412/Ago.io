@@ -27,6 +27,40 @@ let mouseCoordY = window.innerHeight / 2
 /** @type {any} */
 let latestUpdate = null
 
+// Duration to smooth the movement animation for a single server update. Exceeds the length of a server tick in case network falls behind.
+const glideMs = 60
+
+// drawnBlobs holds each blob's position from the last drawn frame. Uses ID as key for other blobs and .me for the client's blob.
+/** @typedef {{ X: number, Y: number, R: number }} Pos */
+/** @type {Record<string, Pos>} */
+let drawnBlobs = {}
+
+// glideFrom is a snapshot of drawnBlobs taken when an update arrives
+/** @type {Record<string, Pos>} */
+let glideFrom = {}
+let glideStart = 0
+
+// lerp handles linear interpolation for the motion smoothing.
+// returns the X/Y/R a fraction 't' of the way from 'from' to 'to'.
+// If 'from' is undefined the blob just appeared or it's the first frame, just teleport to it (likely not noticeable).
+/**
+ * @param {Pos | undefined} from
+ * @param {Pos} to
+ * @param {number} t
+ * @returns {Pos}
+ */
+const lerp = (from, to, t) => {
+    if (from === undefined){
+        return to
+    } else {
+        return {
+            X: from.X + (to.X - from.X) * t,
+            Y: from.Y + (to.Y - from.Y) * t,
+            R: from.R + (to.R - from.R) * t
+        }
+    }
+}
+
 // Instantiate WS conn with the server
 const protocol = location.protocol === "https:" ? "wss://" : "ws://"
 const socket = new WebSocket(protocol + location.host + "/ws")
@@ -49,7 +83,7 @@ socket.addEventListener("message", (event) => {
         return entry
     })
     leaderboard.replaceChildren(...rows)
-    
+
     // If player is dead, show restart button
     if (msg.IsDead) {
         restartButton.hidden = false
@@ -57,8 +91,12 @@ socket.addEventListener("message", (event) => {
 
     latestUpdate = msg
 
+    glideFrom = drawnBlobs
+    glideStart = performance.now()
+
     // Calculate offset based on what the server says:
     // Same formula as 'offsetX' in drawFrame(), but taken from the server's last sent position.
+    // Blob trails the server slightly, so an offset based on the drawn position would aim a few pixels off.
     // Mouse's screen position - offset = mouse's world position = the target the server steers the blob towards
     const serverOffsetX = window.innerWidth / 2 - msg.PlayerPos.X
     const serverOffsetY = window.innerHeight / 2 - msg.PlayerPos.Y
@@ -84,7 +122,13 @@ const drawFrame = () => {
         const worldSize = msg.WorldSize
 
         const pellets = msg.Pellets
-        const playerPos = msg.PlayerPos
+        // How far through the current 'glide' this frame is from 0 to 1. Time since latest update arrived / time per glide.
+        const t = Math.min(1, (performance.now() - glideStart) / glideMs)
+
+        /** @type {Record<string, Pos>} */
+        const newDrawn = {}
+        const playerPos = lerp(glideFrom.me, msg.PlayerPos, t)
+        newDrawn.me = playerPos
 
         // For inner world, border and circle, translate canvas such that circle remains centered
         const midpointX = window.innerWidth / 2
@@ -114,9 +158,12 @@ const drawFrame = () => {
 
         // All players
         canvasContext.fillStyle = "yellow"
-        Object.values(msg.AllBlobs).forEach(blob => {
+        Object.entries(msg.AllBlobs).forEach(([id, blob]) => {
+            const lerpPos = lerp(glideFrom[id], blob, t)
+            newDrawn[id] = lerpPos
+
             canvasContext.beginPath()
-            canvasContext.arc(blob.X, blob.Y, blob.R, 0, 2 * Math.PI)
+            canvasContext.arc(lerpPos.X, lerpPos.Y, lerpPos.R, 0, 2 * Math.PI)
             canvasContext.fill()
         })
 
@@ -130,6 +177,9 @@ const drawFrame = () => {
             canvasContext.fill()
         }
 
+        // Save where everything was drawn this frame.
+        // Next update will use drawnBlobs as the starting point of the glide (glideFrom).
+        drawnBlobs = newDrawn
     }
     requestAnimationFrame(drawFrame)
 }
