@@ -106,7 +106,7 @@ async function joinGame(page: Page) {
     await page.waitForFunction(() => (window as any).lastUpdate)
 
     // Chromium has a weird behavior where it emits a mousemove event at (0, 0) on page load, which steers the blob up-left for a tick
-    // Recenter the mouse and let a few ticks pass so we know blob is still 
+    // Recenter the mouse and let a few ticks pass so we know blob is still
     await page.mouse.move(640, 360)
     await page.waitForTimeout(100)
 }
@@ -179,7 +179,7 @@ test("eaten pellet gets replaced", async({page}) => {
     const startIds = Object.keys(update.Pellets)
 
     const target = await getNearestPellet(page, update)
-    
+
     // Wait until target pellet's ID is gone like in grows blob test
     await waitUntilPelletEaten(page, target)
 
@@ -220,7 +220,7 @@ test("bigger blob eats smaller blob", async({page}) => {
     expect(Object.keys(final.AllBlobs).length).toBe(1)
 
     // R = 10 * sqrt(mass) from radiusFor in blobs.go.
-    // The masses are combined, radiusFor solved for mass is the blob's R^2 / 100 
+    // The masses are combined, radiusFor solved for mass is the blob's R^2 / 100
     const eaterMass = eaterBefore.R ** 2 / 100
     const preyMass = 50 ** 2 / 100
     const expectedR = 10 * Math.sqrt(eaterMass + preyMass)
@@ -267,17 +267,17 @@ test("restart button works", async({page}) => {
         expect(update.PlayerPos.R).toBeGreaterThanOrEqual(50)
         expect(update.PlayerPos.R).toBeLessThan(55)
     }).toPass({ timeout: 5_000 })
-    
+
     // Button should no longer be visible
     await expect(restartButton).toBeHidden()
 
-    // Get single pixel at screen center to check color of respawned blob
+    // Get single pixel below center of blob (avoiding name text) to check color of respawned blob
     // We know if it's red that it's prey's actual blob and it respawned
-    const centerPixel = await prey.evaluate(() => {
-        const data = document.querySelector("canvas")!.getContext("2d")!.getImageData(640, 360, 1, 1).data
+    const blobPixel = await prey.evaluate(() => {
+        const data = document.querySelector("canvas")!.getContext("2d")!.getImageData(640, 395, 1, 1).data
         return Array.from(data)
     })
-    expect(centerPixel).toEqual([255, 0, 0, 255])
+    expect(blobPixel).toEqual([255, 0, 0, 255])
 })
 
 test("leaderboard ranks by highest mass", async({page}) => {

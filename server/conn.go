@@ -72,7 +72,7 @@ func clientPosReadLoop(conn *websocket.Conn, thisPlayerId int64, updateChan chan
 
 // sendPlayerUpdates sends each player a ClientUpdate on their respective update channel.
 // If a player's channel is full, the update is dropped instead of blocking the loop.
-func sendPlayerUpdates(playerMap map[int64]player, updateChansMap map[int64]chan ClientUpdate, pelletMapCopy map[int]pellet, allBlobs map[int64]posUpdate, roundSecondsLeft int, leaderboard []LeaderboardEntry) {
+func sendPlayerUpdates(playerMap map[int64]player, updateChansMap map[int64]chan ClientUpdate, pelletMapCopy map[int]pellet, allBlobs map[int64]blobUpdate, roundSecondsLeft int, leaderboard []LeaderboardEntry) {
 	for playerId, player := range playerMap {
 		// Bots don't send updates so they don't have a channel
 		if player.isBot {
@@ -80,7 +80,7 @@ func sendPlayerUpdates(playerMap map[int64]player, updateChansMap map[int64]chan
 		}
 
 		nearbyPellets := make(map[int]pellet)
-		nearbyBlobs := make(map[int64]posUpdate)
+		nearbyBlobs := make(map[int64]blobUpdate)
 
 		// Only send updates for pellets within viewDistance for the given player
 		for pelletId, thisPellet := range pelletMapCopy {
