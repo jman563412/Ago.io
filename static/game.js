@@ -177,6 +177,39 @@ const drawFrame = () => {
             canvasContext.fill()
         }
 
+        // Must use JS to style blob names because entire canvas is one HTML element.
+        canvasContext.textAlign = "center"
+        canvasContext.textBaseline = "middle"
+        canvasContext.fillStyle = "white"
+        canvasContext.strokeStyle = "black"
+        canvasContext.lineWidth = 3
+        canvasContext.lineJoin = "round"
+
+        // Fetches the blob position for each blob, determines a font size, and draws each blob's name over it
+        Object.entries(msg.AllBlobs).forEach(([id, blob]) => {
+            const pos = newDrawn[id]
+
+            // 0.35 is arbitrary
+            let fontSize = pos.R * 0.35
+            canvasContext.font = `bold ${fontSize}px sans-serif`
+
+            // Asks how wide the name would be in this font
+            const textWidth = canvasContext.measureText(blob.Name).width
+            // Max width is 90% of the blob's width (R * 1.8) / (R * 2) = 0.9
+            const maxWidth = pos.R * 1.8
+            // If text is too wide, shrink the font, but keep it at least 14px
+            if (textWidth > maxWidth) {
+                // maxWidth / textWidth ratio keeps font sizes on large blobs reasonably sized
+                fontSize = Math.max(14, fontSize * maxWidth / textWidth)
+                canvasContext.font = `bold ${fontSize}px sans-serif`
+            }
+
+            canvasContext.strokeText(blob.Name, pos.X, pos.Y)
+            canvasContext.fillText(blob.Name, pos.X, pos.Y)
+        })
+        // Reset lineWidth so next frame's border is still drawn at 1 px
+        canvasContext.lineWidth = 1
+
         // Save where everything was drawn this frame.
         // Next update will use drawnBlobs as the starting point of the glide (glideFrom).
         drawnBlobs = newDrawn

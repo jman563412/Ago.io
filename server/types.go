@@ -29,7 +29,7 @@ type posUpdate struct {
 type ClientUpdate struct {
 	Pellets          map[int]pellet
 	PlayerPos        posUpdate
-	AllBlobs         map[int64]posUpdate
+	AllBlobs         map[int64]blobUpdate
 	IsDead           bool
 	RoundSecondsLeft int
 	Leaderboard      []LeaderboardEntry
@@ -47,4 +47,11 @@ type ClientMsg struct {
 type LeaderboardEntry struct {
 	Name string
 	Mass int
+}
+
+type blobUpdate struct {
+	X,
+	Y,
+	R int
+	Name string
 }

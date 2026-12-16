@@ -104,9 +104,9 @@ func handleClientMsg(msg ClientMsg, playerMap map[int64]player, updateChansMap m
 	}
 }
 
-// buildBlobsMap builds and returns the map of every living player's position for client updates, keyed by player ID.
-func buildBlobsMap(playerMap map[int64]player) map[int64]posUpdate {
-	AllBlobs := make(map[int64]posUpdate)
+// buildBlobsMap builds and returns the map of every living player's blobUpdate for client updates, keyed by player ID.
+func buildBlobsMap(playerMap map[int64]player) map[int64]blobUpdate {
+	AllBlobs := make(map[int64]blobUpdate)
 	for playerId, player := range playerMap {
 
 		// Dead players aren't drawn for anyone so they're omitted from AllBlobs in the clients' updates
@@ -114,12 +114,13 @@ func buildBlobsMap(playerMap map[int64]player) map[int64]posUpdate {
 			continue
 		}
 
-		thisPosUpdate := posUpdate{
+		thisBlobUpdate := blobUpdate{
 			player.blobPosition.X,
 			player.blobPosition.Y,
 			player.blobPosition.R,
+			player.name,
 		}
-		AllBlobs[playerId] = thisPosUpdate
+		AllBlobs[playerId] = thisBlobUpdate
 	}
 
 	return AllBlobs
