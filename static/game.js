@@ -22,6 +22,11 @@ if (!startScreen) throw new Error("Unable to get start screen")
 const playButton = document.getElementById("play")
 if (!playButton) throw new Error("Unable to get play button")
 
+const nameInput = /** @type {HTMLInputElement | null} */ (document.getElementById("nameInput"))
+if (!nameInput) throw new Error("Unable to get name input")
+// Last set name is kept in user's local storage
+nameInput.value = localStorage.getItem("name") ?? ""
+
 let mouseCoordX = window.innerWidth / 2
 let mouseCoordY = window.innerHeight / 2
 
@@ -73,7 +78,7 @@ const connect = () => {
 
     // Instantiate WS conn with the server
     const protocol = location.protocol === "https:" ? "wss://" : "ws://"
-    const socket = new WebSocket(protocol + location.host + "/ws")
+    const socket = new WebSocket(protocol + location.host + "/ws?name=" + encodeURIComponent(nameInput.value))
     currentSocket = socket
     socket.addEventListener("message", (event) => {
         const msg = JSON.parse(event.data)
@@ -122,6 +127,7 @@ const connect = () => {
 
 playButton.addEventListener("click", () => {
     startScreen.hidden = true
+    localStorage.setItem("name", nameInput.value)
     connect()
 })
 

@@ -315,3 +315,16 @@ test("leaderboard ranks by highest mass", async({page}) => {
     // First leaderboard row should never have a mass lower than subsequent rows
     expect(board[0].Mass).toBeGreaterThanOrEqual(board[1].Mass)
 })
+
+test("chosen name is saved and reloaded", async({page}) => {
+    await page.goto("/")
+    await page.locator("#nameInput").fill("gopher king")
+    await page.locator("#play").click()
+
+    // Server sends the name back on the leaderboard
+    await expect(page.locator("#leaderboard")).toContainText("gopher king")
+
+    // Name is still filled in after a reload
+    await page.reload()
+    await expect(page.locator("#nameInput")).toHaveValue("gopher king")
+})

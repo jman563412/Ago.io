@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"math/rand"
 	"slices"
+	"strings"
 )
 
 var adjectives = []string{"funny", "silly", "ugly", "pretty", "nasty", "prosperous", "talented", "cynical", "rude", "beautiful", "defiant", "handsome", "rich", "super", "tasty"}
@@ -15,6 +16,22 @@ func randomName() string {
 	selectedNoun := nouns[rand.Intn(len(nouns))]
 
 	return selectedAdjective + " " + selectedNoun
+}
+
+// cleanName trims and caps the length of a custom name, or provides a random name if nothing is set.
+func cleanName(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return randomName()
+	}
+
+	// Use runes to avoid chopping special chars in half
+	runes := []rune(name)
+	if len(runes) > maxNameLength {
+		return string(runes[:maxNameLength])
+	}
+
+	return name
 }
 
 // buildLeaderBoard builds the list of LeaderboardEntry for rendering on the client.
