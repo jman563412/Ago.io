@@ -30,6 +30,9 @@ if (!nameInput) throw new Error("Unable to get name input")
 // Last set name is kept in user's local storage
 nameInput.value = localStorage.getItem("name") ?? ""
 
+const lastScore = document.getElementById("lastScore")
+if (!lastScore) throw new Error("Unable to get last score")
+
 let mouseCoordX = window.innerWidth / 2
 let mouseCoordY = window.innerHeight / 2
 
@@ -106,6 +109,8 @@ const connect = () => {
         // If player is dead, return to start screen
         if (msg.IsDead) {
             startScreen.hidden = false
+            lastScore.hidden = false
+            lastScore.textContent = `Score: ${msg.Score}`
         }
 
         latestUpdate = msg

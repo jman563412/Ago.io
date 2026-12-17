@@ -31,6 +31,7 @@ func eatPellets(p *player) int {
 		if dist < float64(p.blobPosition.R) {
 			delete(pelletMap, pelletId)
 			p.mass = min(p.mass+1, maxPlayerMass)
+			p.score += 1
 			p.blobPosition.R = radiusFor(p.mass)
 			pelletsEaten += 1
 		}
