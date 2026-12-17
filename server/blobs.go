@@ -79,6 +79,7 @@ func eatPlayers(playerMap map[int64]player) {
 
 					// Eater gains prey's mass up to maxPlayerMass
 					thisEater.mass = min(thisEater.mass+thisPrey.mass, maxPlayerMass)
+					thisEater.score += thisPrey.mass
 					thisEater.blobPosition.R = radiusFor(thisEater.mass)
 
 					playerMap[eaterId] = thisEater

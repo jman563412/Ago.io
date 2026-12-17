@@ -18,6 +18,7 @@ type player struct {
 	isDead      bool
 	isBot       bool
 	wanderUntil time.Time
+	score       float64
 }
 
 type posUpdate struct {
@@ -34,6 +35,7 @@ type ClientUpdate struct {
 	RoundSecondsLeft int
 	Leaderboard      []LeaderboardEntry
 	WorldSize        int
+	Score            int
 }
 
 type ClientMsg struct {

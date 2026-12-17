@@ -148,6 +148,7 @@ func resetRound(playerMap map[int64]player) {
 			player.blobPosition = newPosUpdate
 			player.cursorTarget = newPosUpdate
 			player.mass = initialPlayerMass
+			player.score = 0
 			playerMap[playerId] = player
 		}
 	}

@@ -111,6 +111,7 @@ func sendPlayerUpdates(playerMap map[int64]player, updateChansMap map[int64]chan
 			roundSecondsLeft,
 			leaderboard,
 			worldSize,
+			int(player.score),
 		}
 
 		thisPlayerChan := updateChansMap[playerId]

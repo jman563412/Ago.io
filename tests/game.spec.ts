@@ -17,6 +17,7 @@ type ClientUpdate = {
     AllBlobs: Record<string, PosUpdate>, // JSON object keys are always strings
     IsDead: boolean,
     Leaderboard: { Name: string, Mass: number }[],
+    Score: number,
 }
 type Pos = {
     X: number,
@@ -236,6 +237,9 @@ test("bigger blob eats smaller blob", async({page}) => {
     // Math.floor bc the server's radiusFor() rounds R, while tests have to work out mass from the rounded R, so derived mass here can be > true mass on the server -> expected R might be higher than the true R
     // >= because the eater might eat pellets along the way
     expect(final.PlayerPos.R).toBeGreaterThanOrEqual(Math.floor(expectedR))
+
+    // At least 1 pellet + the prey's starting mass (25)
+    expect(final.Score).toBeGreaterThanOrEqual(26)
 })
 
 test("start screen works", async({page}) => {
@@ -261,6 +265,9 @@ test("start screen works", async({page}) => {
     // Start screen should be visible once prey is dead
     const startScreen = prey.locator("#startScreen")
     await expect(startScreen).toBeVisible()
+
+    // Score should be present on start screen
+    await expect(prey.locator("#lastScore")).toContainText("Score: ")
 
     // There's a tiny chance prey can respawn directly under eater if we don't kill it
     await eater.close()
