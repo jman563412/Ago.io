@@ -80,6 +80,7 @@ func GameTickerLoop(inputChan <-chan ClientMsg) {
 
 // handleClientMsg applies a ClientMsg to the game state.
 // A join msg adds the player at a random position, a leave msg removes the player and closes their update channel. Anything else updates the player's cursor target.
+// Player score is saved if leaving.
 func handleClientMsg(msg ClientMsg, playerMap map[int64]player, updateChansMap map[int64]chan ClientUpdate) {
 	if msg.isJoining {
 		updateChansMap[msg.id] = msg.updateChan
@@ -92,6 +93,7 @@ func handleClientMsg(msg ClientMsg, playerMap map[int64]player, updateChansMap m
 		}
 		log.Println("Ticker Loop chans map has ", len(updateChansMap), " players remaining")
 	} else if msg.isLeaving {
+		finishLife(playerMap[msg.id])
 		close(updateChansMap[msg.id])
 		delete(updateChansMap, msg.id)
 		delete(playerMap, msg.id)
@@ -142,8 +144,10 @@ func resetRound(playerMap map[int64]player) {
 	initializePelletMap()
 
 	// Respawn each player at new X/Y positions with the same radius, skipping dead players.
+	// Player scores are saved before resetting.
 	for playerId, player := range playerMap {
 		if !player.isDead {
+			finishLife(player)
 			newPosUpdate := randomSpawn()
 			player.blobPosition = newPosUpdate
 			player.cursorTarget = newPosUpdate
