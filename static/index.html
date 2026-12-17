@@ -10,13 +10,6 @@
         background: black;
     }
 
-    #restart {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-    }
-
     #roundTimer {
         position: absolute;
         top: 10px;
@@ -51,14 +44,30 @@
         margin: 0;
         /* Keep this static or the box width jitters as longer names populate */
         width: 260px;
+        /* Keep long names from running off the screen */
+        overflow-wrap: anywhere;
+    }
+
+    #startScreen {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        padding: 5px;
+        background-color: darkslategrey;
+        color: white;
     }
 </style>
 
 <canvas id="maincanvas"></canvas>
 <div id="roundTimer" hidden></div>
-<div id="leaderboardBox">
+<div id="leaderboardBox" hidden>
     <div id="leaderboardTitle">Leaderboard:</div>
     <ol id="leaderboard"></ol>
 </div>
-<button id="restart" hidden>Restart</button>
+<div id="startScreen">
+    <h1>Agoio</h1>
+    <input id="nameInput" maxLength="18" placeholder="Name" />
+    <button id="play">Play as guest</button>
+</div>
 <script src="game.js"></script>

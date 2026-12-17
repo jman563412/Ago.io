@@ -26,6 +26,8 @@ func wsHandler(w http.ResponseWriter, r *http.Request) {
 		id:         thisId,
 		isJoining:  true,
 		updateChan: thisUpdateChan,
+		// Custom name is set by client and sent over on connect
+		name: cleanName(r.URL.Query().Get("name")),
 	}
 	tickerInputChan <- joinMsg
 

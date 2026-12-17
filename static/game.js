@@ -10,16 +10,25 @@ mainCanvas.height = window.innerHeight
 const canvasContext = mainCanvas.getContext("2d")
 if (!canvasContext) throw new Error("Unable to get 2d canvas context")
 
-const restartButton = document.getElementById("restart")
-if (!restartButton) throw new Error("Unable to get restart button")
-// Reload the page to restart the connection loop
-restartButton.addEventListener("click", (event) => location.reload())
-
 const roundTimer = document.getElementById("roundTimer")
 if (!roundTimer) throw new Error("Unable to get round timer")
 
+const leaderboardBox = document.getElementById("leaderboardBox")
+if (!leaderboardBox) throw new Error("Unable to get leaderboard box")
+
 const leaderboard = document.getElementById("leaderboard")
 if (!leaderboard) throw new Error ("Unable to get leaderboard")
+
+const startScreen = document.getElementById("startScreen")
+if (!startScreen) throw new Error("Unable to get start screen")
+
+const playButton = document.getElementById("play")
+if (!playButton) throw new Error("Unable to get play button")
+
+const nameInput = /** @type {HTMLInputElement | null} */ (document.getElementById("nameInput"))
+if (!nameInput) throw new Error("Unable to get name input")
+// Last set name is kept in user's local storage
+nameInput.value = localStorage.getItem("name") ?? ""
 
 let mouseCoordX = window.innerWidth / 2
 let mouseCoordY = window.innerHeight / 2
@@ -61,51 +70,69 @@ const lerp = (from, to, t) => {
     }
 }
 
-// Instantiate WS conn with the server
-const protocol = location.protocol === "https:" ? "wss://" : "ws://"
-const socket = new WebSocket(protocol + location.host + "/ws")
-socket.addEventListener("message", (event) => {
-    const msg = JSON.parse(event.data)
-    // window.lastUpdate = msg, workaround for ts-check
-    Object.assign(window, { lastUpdate: msg })
+/** @type {WebSocket | null} */
+let currentSocket = null
 
-    // Display MM:SS timer when showTimerAtSeconds seconds remain in the round
-    roundTimer.hidden = msg.RoundSecondsLeft > showTimerAtSeconds
-    const minutes = String(Math.floor(msg.RoundSecondsLeft / 60)).padStart(2, "0")
-    const seconds = String(msg.RoundSecondsLeft % 60).padStart(2, "0")
-    roundTimer.textContent = `${minutes}:${seconds}`
+const connect = () => {
+    currentSocket?.close()
 
-    /** @type {{ Name: string, Mass: number}[]} */
-    const leaders = msg.Leaderboard
-    const rows = leaders.map(leader => {
-        const entry = document.createElement("li")
-        entry.textContent = `${leader.Name}: ${leader.Mass}`
-        return entry
+    latestUpdate = null
+    drawnBlobs = {}
+
+    // Instantiate WS conn with the server
+    const protocol = location.protocol === "https:" ? "wss://" : "ws://"
+    const socket = new WebSocket(protocol + location.host + "/ws?name=" + encodeURIComponent(nameInput.value))
+    currentSocket = socket
+    socket.addEventListener("message", (event) => {
+        const msg = JSON.parse(event.data)
+        // window.lastUpdate = msg, workaround for ts-check
+        Object.assign(window, { lastUpdate: msg })
+
+        // Display MM:SS timer when showTimerAtSeconds seconds remain in the round
+        roundTimer.hidden = msg.RoundSecondsLeft > showTimerAtSeconds
+        const minutes = String(Math.floor(msg.RoundSecondsLeft / 60)).padStart(2, "0")
+        const seconds = String(msg.RoundSecondsLeft % 60).padStart(2, "0")
+        roundTimer.textContent = `${minutes}:${seconds}`
+
+        /** @type {{ Name: string, Mass: number}[]} */
+        const leaders = msg.Leaderboard
+        const rows = leaders.map(leader => {
+            const entry = document.createElement("li")
+            entry.textContent = `${leader.Name}: ${leader.Mass}`
+            return entry
+        })
+        leaderboard.replaceChildren(...rows)
+
+        // If player is dead, return to start screen
+        if (msg.IsDead) {
+            startScreen.hidden = false
+        }
+
+        latestUpdate = msg
+
+        glideFrom = drawnBlobs
+        glideStart = performance.now()
+
+        // Calculate offset based on what the server says:
+        // Same formula as 'offsetX' in drawFrame(), but taken from the server's last sent position.
+        // Blob trails the server slightly, so an offset based on the drawn position would aim a few pixels off.
+        // Mouse's screen position - offset = mouse's world position = the target the server steers the blob towards
+        const serverOffsetX = window.innerWidth / 2 - msg.PlayerPos.X
+        const serverOffsetY = window.innerHeight / 2 - msg.PlayerPos.Y
+        if (socket.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify({
+                "X": Math.round(mouseCoordX - serverOffsetX),
+                "Y": Math.round(mouseCoordY - serverOffsetY)
+            }))
+        }
     })
-    leaderboard.replaceChildren(...rows)
+}
 
-    // If player is dead, show restart button
-    if (msg.IsDead) {
-        restartButton.hidden = false
-    }
-
-    latestUpdate = msg
-
-    glideFrom = drawnBlobs
-    glideStart = performance.now()
-
-    // Calculate offset based on what the server says:
-    // Same formula as 'offsetX' in drawFrame(), but taken from the server's last sent position.
-    // Blob trails the server slightly, so an offset based on the drawn position would aim a few pixels off.
-    // Mouse's screen position - offset = mouse's world position = the target the server steers the blob towards
-    const serverOffsetX = window.innerWidth / 2 - msg.PlayerPos.X
-    const serverOffsetY = window.innerHeight / 2 - msg.PlayerPos.Y
-    if (socket.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({
-            "X": Math.round(mouseCoordX - serverOffsetX),
-            "Y": Math.round(mouseCoordY - serverOffsetY)
-        }))
-    }
+playButton.addEventListener("click", () => {
+    startScreen.hidden = true
+    leaderboardBox.hidden = false
+    localStorage.setItem("name", nameInput.value)
+    connect()
 })
 
 // drawFrame uses the server's latest update to continuously draw new frames on the client between the actual server updates.

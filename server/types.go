@@ -42,6 +42,7 @@ type ClientMsg struct {
 	isLeaving  bool
 	updateChan chan ClientUpdate
 	cursorPos  posUpdate
+	name       string
 }
 
 type LeaderboardEntry struct {
