@@ -85,6 +85,13 @@ async function waitUntilPelletEaten(page: Page, target: Pellet) {
 
 // Continue steering eater blob to prey blob until IsDead from prey blob's updates is set true
 async function waitUntilPreyEaten(eaterPage: Page, preyPage: Page) {
+    // Prey can spawn on pellets and tie with or outgrow eater, just make eater eat more pellets until it's larger than the prey blob
+    while ((await getLastPlayerPos(eaterPage)).R <= (await getLastPlayerPos(preyPage)).R) {
+        const update = await getLastUpdate(eaterPage)
+        const nearestPellet = await getNearestPellet(eaterPage, update)
+        await waitUntilPelletEaten(eaterPage, nearestPellet)
+    }
+
     await expect(async() => {
         const eaterLastUpdate = await getLastUpdate(eaterPage)
         const preyLastUpdate = await getLastUpdate(preyPage)
