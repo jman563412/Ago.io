@@ -23,7 +23,7 @@ func syncBots(playerMap map[int64]player, humans int) {
 			if thisPlayer.isBot {
 				currentBotsCount += 1
 
-				// Eaten bots respawn immediately, no restart button
+				// Eaten bots respawn immediately
 				if thisPlayer.isDead {
 					botPos := randomSpawn()
 					playerMap[playerId] = player{

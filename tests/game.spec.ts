@@ -109,6 +109,8 @@ async function joinGame(page: Page) {
     // baseURL in playwright config autofills host and port
     await page.goto("/")
 
+    await page.locator("#play").click()
+
     // Wait for first playerpos update from server
     await page.waitForFunction(() => (window as any).lastUpdate)
 
@@ -236,7 +238,7 @@ test("bigger blob eats smaller blob", async({page}) => {
     expect(final.PlayerPos.R).toBeGreaterThanOrEqual(Math.floor(expectedR))
 })
 
-test("restart button works", async({page}) => {
+test("start screen works", async({page}) => {
     const eater = page
     await joinGame(eater)
 
@@ -256,14 +258,14 @@ test("restart button works", async({page}) => {
     // Larger blob eats smaller
     await waitUntilPreyEaten(eater, prey)
 
-    // Restart button should be visible once prey is dead
-    const restartButton = prey.locator("#restart")
-    await expect(restartButton).toBeVisible()
+    // Start screen should be visible once prey is dead
+    const startScreen = prey.locator("#startScreen")
+    await expect(startScreen).toBeVisible()
 
     // There's a tiny chance prey can respawn directly under eater if we don't kill it
     await eater.close()
 
-    await restartButton.click()
+    await prey.locator("#play").click()
 
     // Wait for the prey to rejoin
     await expect(async () => {
@@ -275,16 +277,19 @@ test("restart button works", async({page}) => {
         expect(update.PlayerPos.R).toBeLessThan(55)
     }).toPass({ timeout: 5_000 })
 
-    // Button should no longer be visible
-    await expect(restartButton).toBeHidden()
+    // Start screen should no longer be visible
+    await expect(startScreen).toBeHidden()
 
     // Get single pixel below center of blob (avoiding name text) to check color of respawned blob
     // We know if it's red that it's prey's actual blob and it respawned
-    const blobPixel = await prey.evaluate(() => {
-        const data = document.querySelector("canvas")!.getContext("2d")!.getImageData(640, 395, 1, 1).data
-        return Array.from(data)
-    })
-    expect(blobPixel).toEqual([255, 0, 0, 255])
+    // Keep retrying until it's red (webkit sometimes reads the blob before it renders)
+    await expect(async () => {
+        const blobPixel = await prey.evaluate(() => {
+            const data = document.querySelector("canvas")!.getContext("2d")!.getImageData(640, 395, 1, 1).data
+            return Array.from(data)
+        })
+        expect(blobPixel).toEqual([255, 0, 0, 255])
+    }).toPass({ timeout: 5_000})
 })
 
 test("leaderboard ranks by highest mass", async({page}) => {
