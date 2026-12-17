@@ -13,6 +13,9 @@ if (!canvasContext) throw new Error("Unable to get 2d canvas context")
 const roundTimer = document.getElementById("roundTimer")
 if (!roundTimer) throw new Error("Unable to get round timer")
 
+const leaderboardBox = document.getElementById("leaderboardBox")
+if (!leaderboardBox) throw new Error("Unable to get leaderboard box")
+
 const leaderboard = document.getElementById("leaderboard")
 if (!leaderboard) throw new Error ("Unable to get leaderboard")
 
@@ -127,6 +130,7 @@ const connect = () => {
 
 playButton.addEventListener("click", () => {
     startScreen.hidden = true
+    leaderboardBox.hidden = false
     localStorage.setItem("name", nameInput.value)
     connect()
 })
