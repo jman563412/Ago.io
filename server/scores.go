@@ -81,8 +81,12 @@ func finishLife(p player) {
 // topScoresHandler returns a handler that responds with the 5 highest scores of all time as JSON.
 func topScoresHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// Signed-in players' scores show the account's current name, so renaming updates their old scores too
+		// Guests have no account (users.name is NULL from the LEFT JOIN) so they keep the name saved with the score
 		// Highest first, and the older score wins a tie
-		rows, err := db.Query("SELECT name, score FROM scores ORDER BY score DESC, id LIMIT 5")
+		rows, err := db.Query(`SELECT COALESCE(users.name, scores.name), scores.score
+			FROM scores LEFT JOIN users ON users.google_id = scores.google_id
+			ORDER BY scores.score DESC, scores.id LIMIT 5`)
 		if err != nil {
 			log.Println("Error reading top scores: ", err)
 			http.Error(w, "Unable to read top scores", http.StatusInternalServerError)

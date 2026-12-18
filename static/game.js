@@ -36,6 +36,15 @@ if (!lastScore) throw new Error("Unable to get last score")
 const topScores = document.getElementById("topScores")
 if (!topScores) throw new Error("Unable to get top scores")
 
+const signIn = document.getElementById("signIn")
+if (!signIn) throw new Error("Unable to get sign in link")
+
+const account = document.getElementById("account")
+if (!account) throw new Error("Unable to get account info")
+
+const best = document.getElementById("best")
+if (!best) throw new Error("Unable to get best score")
+
 let mouseCoordX = window.innerWidth / 2
 let mouseCoordY = window.innerHeight / 2
 
@@ -70,6 +79,23 @@ const loadTopScores = async () => {
     topScores.replaceChildren(...rows)
 }
 loadTopScores()
+
+// loadAccount asks the server if this browser is signed in and shows the saved name and best score if so.
+const loadAccount = async () => {
+    const response = await fetch("/me")
+    if (!response.ok) return
+
+    /** @type {{SignedIn: boolean, Name: string, Best: number}} */
+    const me = await response.json()
+    if (!me.SignedIn) return
+
+    signIn.hidden = true
+    account.hidden = false
+    best.textContent = String(me.Best)
+    playButton.textContent = "Play"
+    if (me.Name) nameInput.value = me.Name
+}
+loadAccount()
 
 // lerp handles linear interpolation for the motion smoothing.
 // returns the X/Y/R a fraction 't' of the way from 'from' to 'to'.
@@ -130,6 +156,7 @@ const connect = () => {
             // Updates keep coming while dead, only load once per death
             if (startScreen.hidden) {
                 loadTopScores()
+                loadAccount()
             }
 
             startScreen.hidden = false
