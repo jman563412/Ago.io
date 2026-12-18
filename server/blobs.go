@@ -57,6 +57,7 @@ func clampPlayerBlob(playerBlob *posUpdate) {
 
 // eatPlayers marks a player dead by updating their state when a bigger living blob's radius covers its center.
 // The eater gains the mass of the prey, up to maxPlayerMass.
+// Player's score is saved on death.
 func eatPlayers(playerMap map[int64]player) {
 	// Larger playerBlob eats smaller playerBlob
 	for eaterId := range playerMap {
@@ -75,6 +76,7 @@ func eatPlayers(playerMap map[int64]player) {
 
 				// AND if distance between blob 1 and blob 2 is less than blob 1's radius, eat it
 				if dist < float64(thisEater.blobPosition.R) {
+					finishLife(thisPrey)
 					thisPrey.isDead = true
 
 					// Eater gains prey's mass up to maxPlayerMass

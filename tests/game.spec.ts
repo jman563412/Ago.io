@@ -204,6 +204,30 @@ test("eaten pellet gets replaced", async({page}) => {
     expect(endIds.some(id => !startIds.includes(id))).toBe(true)
 })
 
+// Runs before the tests where a blob gets eaten. Those save scores of ~26+, which would take this test much longer to beat with pellets.
+test("finished life shows up in all time top 5", async({page, browserName}) => {
+    // All browsers share one database, so each needs its own name
+    const name = `top ${browserName}`
+    await page.goto("/")
+    await page.locator("#nameInput").fill(name)
+    await page.locator("#play").click()
+    await page.waitForFunction(() => (window as any).lastUpdate)
+
+    // Other tests save scores too, so keep eating pellets until this one beats 5th place
+    const saved = await (await page.request.get("/top-scores")).json()
+    const scoreToBeat = saved.length < 5 ? 0 : saved[4].Score
+    while ((await getLastUpdate(page)).Score <= scoreToBeat) {
+        const update = await getLastUpdate(page)
+        await waitUntilPelletEaten(page, await getNearestPellet(page, update))
+    }
+
+    // Leaving ends the life so score should be there after a reload
+    await expect(async() => {
+        await page.reload()
+        await expect(page.locator("#topScores")).toContainText(name, { timeout: 500 })
+    }).toPass({ timeout: 5_000})
+})
+
 test("bigger blob eats smaller blob", async({page}) => {
     const eater = page
     await joinGame(eater)

@@ -43,6 +43,15 @@ func main() {
 	http.Handle("/", fileServer)
 	http.HandleFunc("/ws", wsHandler)
 
+	// Open up conn to scores DB
+	dbPath := os.Getenv("DB_PATH")
+	if dbPath == "" {
+		dbPath = "agoio.db"
+	}
+	db := openDB(dbPath)
+	http.HandleFunc("/top-scores", topScoresHandler(db))
+	go saveScores(db)
+
 	go GameTickerLoop(tickerInputChan)
 
 	port := os.Getenv("PORT")

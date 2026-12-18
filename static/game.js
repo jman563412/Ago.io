@@ -33,6 +33,9 @@ nameInput.value = localStorage.getItem("name") ?? ""
 const lastScore = document.getElementById("lastScore")
 if (!lastScore) throw new Error("Unable to get last score")
 
+const topScores = document.getElementById("topScores")
+if (!topScores) throw new Error("Unable to get top scores")
+
 let mouseCoordX = window.innerWidth / 2
 let mouseCoordY = window.innerHeight / 2
 
@@ -51,6 +54,22 @@ let drawnBlobs = {}
 /** @type {Record<string, Pos>} */
 let glideFrom = {}
 let glideStart = 0
+
+// loadTopScores pulls the top 5 highest all-time scores from the DB for displaying.
+const loadTopScores = async () => {
+    const response = await fetch("/top-scores")
+    if (!response.ok) return
+
+    /** @type {{Name: string, Score: number}[]} */
+    const entries = await response.json()
+    const rows = entries.map(entry => {
+        const row = document.createElement("li")
+        row.textContent = `${entry.Name}: ${entry.Score}`
+        return row
+    })
+    topScores.replaceChildren(...rows)
+}
+loadTopScores()
 
 // lerp handles linear interpolation for the motion smoothing.
 // returns the X/Y/R a fraction 't' of the way from 'from' to 'to'.
@@ -108,6 +127,11 @@ const connect = () => {
 
         // If player is dead, return to start screen
         if (msg.IsDead) {
+            // Updates keep coming while dead, only load once per death
+            if (startScreen.hidden) {
+                loadTopScores()
+            }
+
             startScreen.hidden = false
             lastScore.hidden = false
             lastScore.textContent = `Score: ${msg.Score}`
