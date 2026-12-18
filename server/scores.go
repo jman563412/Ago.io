@@ -11,8 +11,9 @@ import (
 )
 
 type scoreEntry struct {
-	Name  string
-	Score int
+	Name     string
+	Score    int
+	googleID string // lowercase so it's left out of /top-scores JSON
 }
 
 var finishedLives = make(chan scoreEntry, 100)
@@ -35,12 +36,28 @@ func openDB(path string) *sql.DB {
 		log.Fatalf("Error creating scores table: %s", err)
 	}
 
+	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS users (
+			google_id TEXT PRIMARY KEY,
+			name TEXT NOT NULL DEFAULT ''
+	)`)
+	if err != nil {
+		log.Fatalf("Error creating users table: %s", err)
+	}
+
+	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS sessions (
+			token TEXT PRIMARY KEY,
+			google_id TEXT NOT NULL
+	)`)
+	if err != nil {
+		log.Fatalf("Error creating sessions table: %s", err)
+	}
+
 	return db
 }
 
 func saveScores(db *sql.DB) {
 	for life := range finishedLives {
-		_, err := db.Exec("INSERT INTO scores (name, score) VALUES (?, ?)", life.Name, life.Score)
+		_, err := db.Exec("INSERT INTO scores (google_id, name, score) VALUES (NULLIF(?, ''), ?, ?)", life.googleID, life.Name, life.Score)
 		if err != nil {
 			log.Println("Error saving score: ", err)
 		}
@@ -55,7 +72,7 @@ func finishLife(p player) {
 	}
 
 	select {
-	case finishedLives <- scoreEntry{p.name, int(p.score)}:
+	case finishedLives <- scoreEntry{p.name, int(p.score), p.googleID}:
 	default:
 		log.Println("Score queue is full, dropped a score")
 	}

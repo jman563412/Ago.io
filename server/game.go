@@ -87,6 +87,7 @@ func handleClientMsg(msg ClientMsg, playerMap map[int64]player, updateChansMap m
 		initialPos := randomSpawn()
 		playerMap[msg.id] = player{
 			name:         msg.name,
+			googleID:     msg.googleID,
 			cursorTarget: initialPos,
 			blobPosition: initialPos,
 			mass:         initialPlayerMass,

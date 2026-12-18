@@ -41,7 +41,7 @@ func main() {
 
 	fileServer := http.FileServer(http.Dir("./static"))
 	http.Handle("/", fileServer)
-	http.HandleFunc("/ws", wsHandler)
+	http.HandleFunc("/auth/google/login", loginHandler)
 
 	// Open up conn to scores DB
 	dbPath := os.Getenv("DB_PATH")
@@ -49,7 +49,11 @@ func main() {
 		dbPath = "agoio.db"
 	}
 	db := openDB(dbPath)
+	http.HandleFunc("/ws", wsHandler(db))
 	http.HandleFunc("/top-scores", topScoresHandler(db))
+	http.HandleFunc("/auth/google/callback", callbackHandler(db))
+	http.HandleFunc("/auth/logout", logoutHandler(db))
+	http.HandleFunc("/me", meHandler(db))
 	go saveScores(db)
 
 	go GameTickerLoop(tickerInputChan)
