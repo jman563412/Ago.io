@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"log"
 	"math"
 	"net/http"
@@ -11,35 +12,47 @@ import (
 var wsUpgrader = websocket.Upgrader{}
 
 // wsHandler upgrades the request to a WebSocket, registers the new player with the ticker loop and writes each ClientUpdate to the conn.
-func wsHandler(w http.ResponseWriter, r *http.Request) {
-	log.Println("WS path hit")
-	conn, err := wsUpgrader.Upgrade(w, r, nil)
-
-	if err != nil {
-		log.Print("Something wrong with ws connection: ", err)
-		return
-	}
-
-	thisId := counter.Add(1)
-	thisUpdateChan := make(chan ClientUpdate, 5)
-	joinMsg := ClientMsg{
-		id:         thisId,
-		isJoining:  true,
-		updateChan: thisUpdateChan,
+func wsHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		log.Println("WS path hit")
 		// Custom name is set by client and sent over on connect
-		name: cleanName(r.URL.Query().Get("name")),
-	}
-	tickerInputChan <- joinMsg
+		name := cleanName(r.URL.Query().Get("name"))
+		googleID := googleIDFor(db, r)
+		if googleID != "" {
+			// Signed-in players get their name saved to their account
+			_, err := db.Exec("UPDATE users SET name = ? WHERE google_id = ?", name, googleID)
+			if err != nil {
+				log.Println("Error saving name: ", err)
+			}
+		}
 
-	defer conn.Close()
-
-	go clientPosReadLoop(conn, thisId, tickerInputChan)
-
-	for thisClientUpdate := range thisUpdateChan {
-		err := conn.WriteJSON(thisClientUpdate)
+		conn, err := wsUpgrader.Upgrade(w, r, nil)
 		if err != nil {
-			log.Println("Error writing ClientUpdate: ", err)
+			log.Print("Something wrong with ws connection: ", err)
 			return
+		}
+
+		thisId := counter.Add(1)
+		thisUpdateChan := make(chan ClientUpdate, 5)
+		joinMsg := ClientMsg{
+			id:         thisId,
+			isJoining:  true,
+			updateChan: thisUpdateChan,
+			name:       name,
+			googleID:   googleID,
+		}
+		tickerInputChan <- joinMsg
+
+		defer conn.Close()
+
+		go clientPosReadLoop(conn, thisId, tickerInputChan)
+
+		for thisClientUpdate := range thisUpdateChan {
+			err := conn.WriteJSON(thisClientUpdate)
+			if err != nil {
+				log.Println("Error writing ClientUpdate: ", err)
+				return
+			}
 		}
 	}
 }

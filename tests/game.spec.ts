@@ -359,3 +359,14 @@ test("chosen name is saved and reloaded", async({page}) => {
     await page.reload()
     await expect(page.locator("#nameInput")).toHaveValue("gopher king")
 })
+
+test("sign in link goes to Google", async({page}) => {
+    // Real sign-in needs a Google account, only check the first hop
+    const response = await page.request.get("/auth/google/login", {maxRedirects: 0})
+    expect(response.status()).toBe(302)
+    expect(response.headers()["location"]).toContain("accounts.google.com")
+
+    await page.goto("/")
+    await expect(page.locator("#signIn")).toBeVisible()
+    await expect(page.locator("#account")).toBeHidden()
+})

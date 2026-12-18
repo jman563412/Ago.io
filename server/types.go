@@ -19,6 +19,7 @@ type player struct {
 	isBot       bool
 	wanderUntil time.Time
 	score       float64
+	googleID    string // "" for guests and bots
 }
 
 type posUpdate struct {
@@ -45,6 +46,7 @@ type ClientMsg struct {
 	updateChan chan ClientUpdate
 	cursorPos  posUpdate
 	name       string
+	googleID   string
 }
 
 type LeaderboardEntry struct {

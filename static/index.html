@@ -56,6 +56,11 @@
         padding: 5px;
         background-color: darkslategrey;
         color: white;
+        text-align: center;
+    }
+
+    #startScreen a {
+        color: lightblue;
     }
 </style>
 
@@ -70,7 +75,10 @@
     <p id="lastScore" hidden></p>
     <input id="nameInput" maxLength="18" placeholder="Name" />
     <button id="play">Play as guest</button>
+    <p id="account" hidden>Best: <span id="best"></span> | <a href="/auth/logout">Sign out</a></p>
+    <p><a id="signIn" href="/auth/google/login"><img src="google-signin.svg" alt="Sign in with Google" width="162" height="36"></a></p>
     <h3>All-time top 5</h3>
     <ol id="topScores"></ol>
+    <p><a href="privacy.html">Privacy</a></p>
 </div>
 <script src="game.js"></script>
