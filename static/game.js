@@ -1,5 +1,5 @@
 // @ts-check
-const pelletRadius = 15
+const pelletColors = ["limegreen", "deepskyblue", "orchid", "orange", "turquoise", "mediumpurple"]
 const showTimerAtSeconds = 300
 
 const mainCanvas = /** @type {HTMLCanvasElement} */ (document.getElementById("maincanvas"))
@@ -242,10 +242,10 @@ const drawFrame = () => {
         canvasContext.strokeRect(0, 0, worldSize, worldSize)
 
         // Pellets
-        canvasContext.fillStyle = "grey"
         Object.values(pellets).forEach(pellet => {
             canvasContext.beginPath()
-            canvasContext.arc(pellet.X, pellet.Y, pelletRadius, 0, 2 * Math.PI)
+            canvasContext.arc(pellet.X, pellet.Y, 10 * Math.sqrt(pellet.Mass), 0, 2 * Math.PI)
+            canvasContext.fillStyle = pelletColors[pellet.Id % pelletColors.length]
             canvasContext.fill()
         })
 

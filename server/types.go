@@ -7,7 +7,8 @@ import (
 type pellet struct {
 	Id,
 	X,
-	Y int
+	Y,
+	Mass int
 }
 
 type player struct {
