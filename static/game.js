@@ -53,6 +53,8 @@ let latestUpdate = null
 
 // Duration to smooth the movement animation for a single server update. Exceeds the length of a server tick in case network falls behind.
 const glideMs = 60
+// How long to wait for the game connection to open before trying again
+const connectTimeoutMs = 3000
 
 // drawnBlobs holds each blob's position from the last drawn frame. Uses ID as key for other blobs and .me for the client's blob.
 /** @typedef {{ X: number, Y: number, R: number }} Pos */
@@ -131,6 +133,14 @@ const connect = () => {
     const protocol = location.protocol === "https:" ? "wss://" : "ws://"
     const socket = new WebSocket(protocol + location.host + "/ws?name=" + encodeURIComponent(nameInput.value))
     currentSocket = socket
+
+    // Connections can hang without an error, start over if this one hasn't opened in time
+    setTimeout(() => {
+        if (socket.readyState === WebSocket.CONNECTING) {
+            connect()
+        }
+    }, connectTimeoutMs)
+
     socket.addEventListener("message", (event) => {
         const msg = JSON.parse(event.data)
         // window.lastUpdate = msg, workaround for ts-check
