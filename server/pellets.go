@@ -14,13 +14,14 @@ func initializePelletMap() {
 			i,
 			rand.Intn(worldSize),
 			rand.Intn(worldSize),
+			rand.Intn(maxPelletMass) + 1,
 		}
 		pelletMap[i] = thisPellet
 	}
 	log.Println("Created pelletMap")
 }
 
-// eatPellets eats any pellets within a blob's radius by removing them from the map and growing the blob's mass by 1 per pellet, up to maxPlayerMass.
+// eatPellets eats any pellets within a blob's radius by removing them from the map and growing the blob's mass by the mass of that pellet, up to maxPlayerMass.
 // It returns the number of pellets eaten so the same amount can be respawned.
 func eatPellets(p *player) int {
 	pelletsEaten := 0
@@ -30,8 +31,8 @@ func eatPellets(p *player) int {
 
 		if dist < float64(p.blobPosition.R) {
 			delete(pelletMap, pelletId)
-			p.mass = min(p.mass+1, maxPlayerMass)
-			p.score += 1
+			p.mass = min(p.mass+float64(thisPellet.Mass), maxPlayerMass)
+			p.score += float64(thisPellet.Mass)
 			p.blobPosition.R = radiusFor(p.mass)
 			pelletsEaten += 1
 		}
@@ -47,6 +48,7 @@ func respawnPellets(pelletsEaten, nextPelletId int) int {
 			nextPelletId,
 			rand.Intn(worldSize),
 			rand.Intn(worldSize),
+			rand.Intn(maxPelletMass) + 1,
 		}
 		pelletMap[nextPelletId] = nextPellet
 		nextPelletId += 1

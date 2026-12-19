@@ -26,6 +26,7 @@ var botsDisabled = os.Getenv("NO_BOTS") == "1"                            // Env
 const leaderBoardSize = 5                                                 // How many players with the highest masses are shown on the leaderboard
 const viewDistance = 2000                                                 // Distance that players can view around their blob's center
 const maxNameLength = 18                                                  // Max char count for a custom name
+const maxPelletMass = 3                                                   // Each pellet's mass is random between [1, maxPelletMass]
 
 // Initial threshold for snapping to cursor. Also used to scale down the new step sizes as blobs grow.
 const stepSize = 12.5
