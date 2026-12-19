@@ -1,6 +1,7 @@
 // @ts-check
 const pelletColors = ["limegreen", "deepskyblue", "orchid", "orange", "turquoise", "mediumpurple"]
 const showTimerAtSeconds = 300
+const gridSize = 50 // Width of each background grid square in world pixels
 
 const mainCanvas = /** @type {HTMLCanvasElement} */ (document.getElementById("maincanvas"))
 
@@ -236,6 +237,19 @@ const drawFrame = () => {
         // Use different color for outside of map
         canvasContext.fillStyle = "#1e1e1e"
         canvasContext.fillRect(0, 0, worldSize, worldSize)
+
+        // Drawing grid
+        canvasContext.strokeStyle = "#333333"
+        canvasContext.beginPath()
+        for (let pos = gridSize; pos < worldSize; pos += gridSize) {
+            // Vertical line
+            canvasContext.moveTo(pos, 0)
+            canvasContext.lineTo(pos, worldSize)
+            // Horizontal line
+            canvasContext.moveTo(0, pos)
+            canvasContext.lineTo(worldSize, pos)
+        }
+        canvasContext.stroke()
 
         // World border
         canvasContext.strokeStyle = "white"
