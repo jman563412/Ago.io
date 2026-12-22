@@ -2,6 +2,7 @@
 const pelletColors = ["limegreen", "deepskyblue", "orchid", "orange", "turquoise", "mediumpurple"]
 const showTimerAtSeconds = 300
 const gridSize = 50 // Width of each background grid square in world pixels
+const maxWheelZoom = 1.5
 
 const mainCanvas = /** @type {HTMLCanvasElement} */ (document.getElementById("maincanvas"))
 
@@ -48,6 +49,8 @@ if (!best) throw new Error("Unable to get best score")
 
 let mouseCoordX = window.innerWidth / 2
 let mouseCoordY = window.innerHeight / 2
+
+let wheelZoom = 1 // current wheel zoom (1 is normal view), updated when the user scrolls mouse wheel
 
 /** @type {any} */
 let latestUpdate = null
@@ -126,7 +129,7 @@ const lerp = (from, to, t) => {
 /** @param {number} r */
 const zoomFor = (r) => {
     const windowScale = Math.max(window.innerWidth / 1920, window.innerHeight / 1080)
-    return windowScale * Math.min(1, (64 / r) ** 0.4)
+    return windowScale * Math.min(1, (64 / r) ** 0.4) * wheelZoom
 }
 
 /** @type {WebSocket | null} */
@@ -339,4 +342,8 @@ requestAnimationFrame(drawFrame)
 window.addEventListener("mousemove", (event) => {
     mouseCoordX = event.clientX
     mouseCoordY = event.clientY
+})
+
+window.addEventListener("wheel", (event) => {
+    wheelZoom = Math.min(maxWheelZoom, Math.max(1, wheelZoom - event.deltaY * 0.001))
 })
