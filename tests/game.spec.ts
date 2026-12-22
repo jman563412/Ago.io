@@ -316,7 +316,7 @@ test("start screen works", async({page}) => {
     // Keep retrying until it's red (webkit sometimes reads the blob before it renders)
     await expect(async () => {
         const blobPixel = await prey.evaluate(() => {
-            const data = document.querySelector("canvas")!.getContext("2d")!.getImageData(640, 395, 1, 1).data
+            const data = document.querySelector("canvas")!.getContext("2d")!.getImageData(640, 385, 1, 1).data
             return Array.from(data)
         })
         expect(blobPixel).toEqual([255, 0, 0, 255])

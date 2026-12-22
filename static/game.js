@@ -121,6 +121,14 @@ const lerp = (from, to, t) => {
     }
 }
 
+// zoomFor returns how many screen pixels one world pixel takes up for a blob of radius r.
+// Scales with the window so every screen sees about the same area, and zooms out as the blob grows.
+/** @param {number} r */
+const zoomFor = (r) => {
+    const windowScale = Math.max(window.innerWidth / 1920, window.innerHeight / 1080)
+    return windowScale * Math.min(1, (64 / r) ** 0.4)
+}
+
 /** @type {WebSocket | null} */
 let currentSocket = null
 
@@ -184,12 +192,11 @@ const connect = () => {
         // Same formula as 'offsetX' in drawFrame(), but taken from the server's last sent position.
         // Blob trails the server slightly, so an offset based on the drawn position would aim a few pixels off.
         // Mouse's screen position - offset = mouse's world position = the target the server steers the blob towards
-        const serverOffsetX = window.innerWidth / 2 - msg.PlayerPos.X
-        const serverOffsetY = window.innerHeight / 2 - msg.PlayerPos.Y
+        const zoom = zoomFor(msg.PlayerPos.R)
         if (socket.readyState === WebSocket.OPEN) {
             socket.send(JSON.stringify({
-                "X": Math.round(mouseCoordX - serverOffsetX),
-                "Y": Math.round(mouseCoordY - serverOffsetY)
+                "X": Math.round(msg.PlayerPos.X + (mouseCoordX - window.innerWidth / 2) / zoom),
+                "Y": Math.round(msg.PlayerPos.Y + (mouseCoordY - window.innerHeight / 2) / zoom)
             }))
         }
     })
@@ -229,9 +236,10 @@ const drawFrame = () => {
         const midpointY = window.innerHeight / 2
         // Circle position now starts from playerPos.X + (center - playerPos.X) = center, same for Y, always centered
         // Border position now starts from center - playerPos.X, same for Y, same idea for outer map
-        const offsetX = midpointX - playerPos.X
-        const offsetY = midpointY - playerPos.Y
-        canvasContext.setTransform(1, 0, 0, 1, offsetX, offsetY)
+        const zoom = zoomFor(playerPos.R)
+        const offsetX = midpointX - playerPos.X * zoom
+        const offsetY = midpointY - playerPos.Y * zoom
+        canvasContext.setTransform(zoom, 0, 0, zoom, offsetX, offsetY)
 
 
         // Use different color for outside of map
