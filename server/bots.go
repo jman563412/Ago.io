@@ -8,7 +8,6 @@ import (
 
 // syncBots clears bots if there are no players or bots are disabled. Else it adds/removes bots until there are minBlobs blobs in total (humans + bots).
 func syncBots(playerMap map[int64]player, humans int) {
-	// Remove all bots if there are no players or bots are disabled
 	if humans == 0 || botsDisabled {
 		for playerId, player := range playerMap {
 			if player.isBot {
@@ -18,7 +17,6 @@ func syncBots(playerMap map[int64]player, humans int) {
 	} else {
 		botsNeeded := minBlobs - humans
 		currentBotsCount := 0
-		// Respawns any dead bots already existing in the player map
 		for playerId, thisPlayer := range playerMap {
 			if thisPlayer.isBot {
 				currentBotsCount += 1
@@ -37,7 +35,6 @@ func syncBots(playerMap map[int64]player, humans int) {
 			}
 		}
 
-		// If we have too many bots, remove them until there are botsNeeded left.
 		for playerId, thisPlayer := range playerMap {
 			if thisPlayer.isBot && currentBotsCount > botsNeeded {
 				delete(playerMap, playerId)
@@ -45,7 +42,6 @@ func syncBots(playerMap map[int64]player, humans int) {
 			}
 		}
 
-		// Spawns any new bots if necessary to match botsNeeded.
 		for range botsNeeded - currentBotsCount {
 			botId := counter.Add(1)
 			botPos := randomSpawn()
@@ -73,17 +69,14 @@ func steerBots(playerMap map[int64]player) {
 			continue
 		}
 
-		// Steer bots towards the nearest smaller blob, if there is one.
 		nearestSmaller, found := nearestSmallerBlob(playerMap, playerId)
 		if found {
 			thisPlayer.cursorTarget.X = nearestSmaller.X
 			thisPlayer.cursorTarget.Y = nearestSmaller.Y
 			playerMap[playerId] = thisPlayer
-			// Don't flee or wander around if a smaller blob was found.
 			continue
 		}
 
-		// Steer bots away from the nearest larger blob if one is within fleeRadius.
 		nearestLarger, found := nearestLargerBlob(playerMap, playerId)
 		if found {
 			dx := thisPlayer.blobPosition.X - nearestLarger.X
@@ -94,21 +87,16 @@ func steerBots(playerMap map[int64]player) {
 				thisPlayer.cursorTarget.X = thisPlayer.blobPosition.X + int(float64(dx)/dist*1000)
 				thisPlayer.cursorTarget.Y = thisPlayer.blobPosition.Y + int(float64(dy)/dist*1000)
 				playerMap[playerId] = thisPlayer
-				// Don't wander around if a larger blob is within fleeRadius.
 				continue
 			}
 		}
 
-		// Wander around randomly if there are no smaller blobs on the map or larger blobs within fleeRadius.
 		if now.After(thisPlayer.wanderUntil) {
-			// Pick a random direction from 0-2pi radians
 			angle := rand.Float64() * 2 * math.Pi
 
-			// Update cursorTarget to current blob position + 2500 px in the chosen direction
 			thisPlayer.cursorTarget.X = thisPlayer.blobPosition.X + int(math.Cos(angle)*2500)
 			thisPlayer.cursorTarget.Y = thisPlayer.blobPosition.Y + int(math.Sin(angle)*2500)
 
-			// Update .wanderUntil again to wander some random amount of time between 1-5 seconds
 			thisPlayer.wanderUntil = now.Add(time.Duration(1000+rand.Intn(4001)) * time.Millisecond)
 
 			playerMap[playerId] = thisPlayer

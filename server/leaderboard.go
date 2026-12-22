@@ -39,7 +39,6 @@ func cleanName(name string) string {
 func buildLeaderBoard(playerMap map[int64]player) []LeaderboardEntry {
 	ids := []int64{}
 
-	// We need ID list of only living players/bots.
 	for playerId, thisPlayer := range playerMap {
 		if !thisPlayer.isDead {
 			ids = append(ids, playerId)
@@ -60,7 +59,6 @@ func buildLeaderBoard(playerMap map[int64]player) []LeaderboardEntry {
 	})
 
 	entries := []LeaderboardEntry{}
-	// Only add up to the leaderBoardSize number of entries
 	for i := range min(len(ids), leaderBoardSize) {
 		thisId := ids[i]
 		thisPlayer := playerMap[thisId]

@@ -12,14 +12,12 @@ func stepSizeFor(r int) float64 {
 func moveBlob(p player) posUpdate {
 	xDist := p.cursorTarget.X - p.blobPosition.X
 	yDist := p.cursorTarget.Y - p.blobPosition.Y
-	// Get the distance using pythagorean
 	dist := math.Hypot(float64(xDist), float64(yDist))
 
 	var thisPlayerBlob posUpdate
 
 	step := stepSizeFor(p.blobPosition.R)
 
-	// If distance is below threshold for step size, just snap blob to client cursor
 	if dist < step {
 		thisPlayerBlob = posUpdate{
 			p.cursorTarget.X,
@@ -27,7 +25,6 @@ func moveBlob(p player) posUpdate {
 			p.blobPosition.R,
 		}
 	} else {
-		// The trip is this many steps long
 		stepsToCursor := dist / step
 		thisPlayerBlob = posUpdate{
 			p.blobPosition.X + int(math.Round(float64(xDist)/stepsToCursor)),
@@ -59,27 +56,22 @@ func clampPlayerBlob(playerBlob *posUpdate) {
 // The eater gains the mass of the prey, up to maxPlayerMass.
 // Player's score is saved on death.
 func eatPlayers(playerMap map[int64]player) {
-	// Larger playerBlob eats smaller playerBlob
 	for eaterId := range playerMap {
 		for preyId := range playerMap {
 			thisEater := playerMap[eaterId]
 			thisPrey := playerMap[preyId]
 
-			// A blob can't eat itself, skip dead players
 			if preyId == eaterId || thisEater.isDead || thisPrey.isDead {
 				continue
 			}
 
-			// If blob 1's radius is larger than blob 2's radius
 			if thisEater.blobPosition.R > thisPrey.blobPosition.R {
 				dist := distance(thisEater.blobPosition.X, thisEater.blobPosition.Y, thisPrey.blobPosition.X, thisPrey.blobPosition.Y)
 
-				// AND if distance between blob 1 and blob 2 is less than blob 1's radius, eat it
 				if dist < float64(thisEater.blobPosition.R) {
 					finishLife(thisPrey)
 					thisPrey.isDead = true
 
-					// Eater gains prey's mass up to maxPlayerMass
 					thisEater.mass = min(thisEater.mass+thisPrey.mass, maxPlayerMass)
 					thisEater.score += thisPrey.mass
 					thisEater.blobPosition.R = radiusFor(thisEater.mass)

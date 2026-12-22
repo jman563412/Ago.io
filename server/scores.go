@@ -95,7 +95,6 @@ func topScoresHandler(db *sql.DB) http.HandlerFunc {
 		defer rows.Close()
 
 		entries := []scoreEntry{}
-		// Next moves to the next row, Scan copies its columns into entry
 		for rows.Next() {
 			var entry scoreEntry
 			if err := rows.Scan(&entry.Name, &entry.Score); err != nil {

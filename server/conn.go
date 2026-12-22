@@ -15,11 +15,9 @@ var wsUpgrader = websocket.Upgrader{}
 func wsHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		log.Println("WS path hit")
-		// Custom name is set by client and sent over on connect
 		name := cleanName(r.URL.Query().Get("name"))
 		googleID := googleIDFor(db, r)
 		if googleID != "" {
-			// Signed-in players get their name saved to their account
 			_, err := db.Exec("UPDATE users SET name = ? WHERE google_id = ?", name, googleID)
 			if err != nil {
 				log.Println("Error saving name: ", err)
@@ -81,7 +79,6 @@ func clientPosReadLoop(conn *websocket.Conn, thisPlayerId int64, updateChan chan
 			cursorPos: thisPosUpdate,
 		}
 		updateChan <- cliUpdate
-		// log.Print("Client msg received: ", thisPosUpdate)
 	}
 }
 
@@ -97,7 +94,6 @@ func sendPlayerUpdates(playerMap map[int64]player, updateChansMap map[int64]chan
 		nearbyPellets := make(map[int]pellet)
 		nearbyBlobs := make(map[int64]blobUpdate)
 
-		// Only send updates for pellets within viewDistance for the given player
 		for pelletId, thisPellet := range pelletMapCopy {
 			if math.Abs(float64(player.blobPosition.X-thisPellet.X)) <= viewDistance &&
 				math.Abs(float64(player.blobPosition.Y-thisPellet.Y)) <= viewDistance {
@@ -105,7 +101,6 @@ func sendPlayerUpdates(playerMap map[int64]player, updateChansMap map[int64]chan
 			}
 		}
 
-		// Only send updates for blobs within viewDistance for the given player
 		for blobId, thisBlob := range allBlobs {
 			// Add the blob's radius to viewDistance so a big blob still shows when only its edge is in range (since coordinates are at the blob's center)
 			limit := float64(viewDistance + thisBlob.R)
