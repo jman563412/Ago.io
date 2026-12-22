@@ -29,7 +29,6 @@ if (!playButton) throw new Error("Unable to get play button")
 
 const nameInput = /** @type {HTMLInputElement | null} */ (document.getElementById("nameInput"))
 if (!nameInput) throw new Error("Unable to get name input")
-// Last set name is kept in user's local storage
 nameInput.value = localStorage.getItem("name") ?? ""
 
 const lastScore = document.getElementById("lastScore")
@@ -126,6 +125,7 @@ const lerp = (from, to, t) => {
 
 // zoomFor returns how many screen pixels one world pixel takes up for a blob of radius r.
 // Scales with the window so every screen sees about the same area, and zooms out as the blob grows.
+// Also scales with the scroll wheel.
 /** @param {number} r */
 const zoomFor = (r) => {
     const windowScale = Math.max(window.innerWidth / 1920, window.innerHeight / 1080)
@@ -141,7 +141,6 @@ const connect = () => {
     latestUpdate = null
     drawnBlobs = {}
 
-    // Instantiate WS conn with the server
     const protocol = location.protocol === "https:" ? "wss://" : "ws://"
     const socket = new WebSocket(protocol + location.host + "/ws?name=" + encodeURIComponent(nameInput.value))
     currentSocket = socket
@@ -158,7 +157,6 @@ const connect = () => {
         // window.lastUpdate = msg, workaround for ts-check
         Object.assign(window, { lastUpdate: msg })
 
-        // Display MM:SS timer when showTimerAtSeconds seconds remain in the round
         roundTimer.hidden = msg.RoundSecondsLeft > showTimerAtSeconds
         const minutes = String(Math.floor(msg.RoundSecondsLeft / 60)).padStart(2, "0")
         const seconds = String(msg.RoundSecondsLeft % 60).padStart(2, "0")
@@ -173,7 +171,6 @@ const connect = () => {
         })
         leaderboard.replaceChildren(...rows)
 
-        // If player is dead, return to start screen
         if (msg.IsDead) {
             // Updates keep coming while dead, only load once per death
             if (startScreen.hidden) {
@@ -191,10 +188,8 @@ const connect = () => {
         glideFrom = drawnBlobs
         glideStart = performance.now()
 
-        // Calculate offset based on what the server says:
-        // Same formula as 'offsetX' in drawFrame(), but taken from the server's last sent position.
         // Blob trails the server slightly, so an offset based on the drawn position would aim a few pixels off.
-        // Mouse's screen position - offset = mouse's world position = the target the server steers the blob towards
+        // blob position + (mouse - center) / zoom = mouse's world position = the target the server steers the blob towards
         const zoom = zoomFor(msg.PlayerPos.R)
         if (socket.readyState === WebSocket.OPEN) {
             socket.send(JSON.stringify({
@@ -237,26 +232,21 @@ const drawFrame = () => {
         // For inner world, border and circle, translate canvas such that circle remains centered
         const midpointX = window.innerWidth / 2
         const midpointY = window.innerHeight / 2
-        // Circle position now starts from playerPos.X + (center - playerPos.X) = center, same for Y, always centered
-        // Border position now starts from center - playerPos.X, same for Y, same idea for outer map
+        // world position * zoom + offset = screen position, same for Y, always centered
         const zoom = zoomFor(playerPos.R)
         const offsetX = midpointX - playerPos.X * zoom
         const offsetY = midpointY - playerPos.Y * zoom
         canvasContext.setTransform(zoom, 0, 0, zoom, offsetX, offsetY)
 
 
-        // Use different color for outside of map
         canvasContext.fillStyle = "#1e1e1e"
         canvasContext.fillRect(0, 0, worldSize, worldSize)
 
-        // Drawing grid
         canvasContext.strokeStyle = "#333333"
         canvasContext.beginPath()
         for (let pos = gridSize; pos < worldSize; pos += gridSize) {
-            // Vertical line
             canvasContext.moveTo(pos, 0)
             canvasContext.lineTo(pos, worldSize)
-            // Horizontal line
             canvasContext.moveTo(0, pos)
             canvasContext.lineTo(worldSize, pos)
         }
@@ -266,7 +256,6 @@ const drawFrame = () => {
         canvasContext.strokeStyle = "white"
         canvasContext.strokeRect(0, 0, worldSize, worldSize)
 
-        // Pellets
         Object.values(pellets).forEach(pellet => {
             canvasContext.beginPath()
             canvasContext.arc(pellet.X, pellet.Y, 10 * Math.sqrt(pellet.Mass), 0, 2 * Math.PI)
@@ -274,7 +263,6 @@ const drawFrame = () => {
             canvasContext.fill()
         })
 
-        // All players
         canvasContext.fillStyle = "yellow"
         Object.entries(msg.AllBlobs).forEach(([id, blob]) => {
             const lerpPos = lerp(glideFrom[id], blob, t)
@@ -285,12 +273,9 @@ const drawFrame = () => {
             canvasContext.fill()
         })
 
-        // Skip drawing this player's circle if they are dead
         if (!msg.IsDead) {
-            // Drawing/filling this client's circle
             canvasContext.beginPath()
             canvasContext.fillStyle = "red"
-            // Arc only traces the path, need .fill() to actually color the path
             canvasContext.arc(playerPos.X, playerPos.Y, playerPos.R, 0, 2 * Math.PI)
             canvasContext.fill()
         }
@@ -303,7 +288,6 @@ const drawFrame = () => {
         canvasContext.lineWidth = 3
         canvasContext.lineJoin = "round"
 
-        // Fetches the blob position for each blob, determines a font size, and draws each blob's name over it
         Object.entries(msg.AllBlobs).forEach(([id, blob]) => {
             const pos = newDrawn[id]
 
@@ -311,11 +295,9 @@ const drawFrame = () => {
             let fontSize = pos.R * 0.35
             canvasContext.font = `bold ${fontSize}px sans-serif`
 
-            // Asks how wide the name would be in this font
             const textWidth = canvasContext.measureText(blob.Name).width
             // Max width is 90% of the blob's width (R * 1.8) / (R * 2) = 0.9
             const maxWidth = pos.R * 1.8
-            // If text is too wide, shrink the font, but keep it at least 14px
             if (textWidth > maxWidth) {
                 // maxWidth / textWidth ratio keeps font sizes on large blobs reasonably sized
                 fontSize = Math.max(14, fontSize * maxWidth / textWidth)
@@ -338,7 +320,6 @@ const drawFrame = () => {
 // Kicks off the motion smoothing loop
 requestAnimationFrame(drawFrame)
 
-// Update coord vars used for map coords translation when mouse moves
 window.addEventListener("mousemove", (event) => {
     mouseCoordX = event.clientX
     mouseCoordY = event.clientY

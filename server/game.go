@@ -10,7 +10,6 @@ import (
 // GameTickerLoop owns all game state and runs forever. It receives join, leave, and cursor messages from inputChan and applies them accordingly.
 // It sends each player state updates (~30/sec) and decays large blobs once per second.
 func GameTickerLoop(inputChan <-chan ClientMsg) {
-	// ~30 ticks/s
 	ticker := time.NewTicker(time.Millisecond * 33)
 
 	decayTicker := time.NewTicker(time.Second)
@@ -19,13 +18,11 @@ func GameTickerLoop(inputChan <-chan ClientMsg) {
 
 	roundEndsAt := time.Now().Add(roundDuration)
 
-	// map of client id -> update chan is for blob location + pellet updates (sending)
 	updateChansMap := make(map[int64]chan ClientUpdate)
 
 	// Subsequent pellet IDs should start after last value from the initial group
 	nextPelletId := pelletCount
 
-	// Same player ids mapped to cursor + blob positions
 	playerMap := make(map[int64]player)
 
 	for {
@@ -35,15 +32,11 @@ func GameTickerLoop(inputChan <-chan ClientMsg) {
 		case <-ticker.C:
 			// Only players have update channels
 			syncBots(playerMap, len(updateChansMap))
-			// Update cursorTarget of bots
 			steerBots(playerMap)
 
-			// Track pellets eaten per tick so we can replace them
 			pelletsEaten := 0
 
-			// First step updates every player blob position
 			for playerId, thisPlayer := range playerMap {
-				// Dead players don't update positions
 				if thisPlayer.isDead {
 					continue
 				}
@@ -100,7 +93,6 @@ func handleClientMsg(msg ClientMsg, playerMap map[int64]player, updateChansMap m
 		delete(playerMap, msg.id)
 		log.Println("Player ID ", msg.id, " left, ", len(playerMap), " players remaining")
 	} else {
-		// Update player's cursor position in map
 		thisPlayer := playerMap[msg.id]
 		thisPlayer.cursorTarget = msg.cursorPos
 		playerMap[msg.id] = thisPlayer
@@ -140,12 +132,9 @@ func randomSpawn() posUpdate {
 
 // resetRound clears and respawns every pellet in pelletMap and respawns every living player at a random position with the same radius (initialPlayerRadius).
 func resetRound(playerMap map[int64]player) {
-	// clear and respawn the full set of pellets
 	clear(pelletMap)
 	initializePelletMap()
 
-	// Respawn each player at new X/Y positions with the same radius, skipping dead players.
-	// Player scores are saved before resetting.
 	for playerId, player := range playerMap {
 		if !player.isDead {
 			finishLife(player)

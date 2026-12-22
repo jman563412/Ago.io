@@ -1,6 +1,6 @@
 import { expect, Page, test } from "@playwright/test"
 
-// Same types from Go server
+// Same types from Go server (only fields the tests use)
 type PosUpdate = {
     X: number,
     Y: number,
@@ -39,7 +39,6 @@ async function getNearestPellet(page: Page, update: ClientUpdate) {
     const playerPos = update.PlayerPos
     const pellets = Object.values(update.Pellets)
 
-    // Find the nearest pellet to blob
     let target = pellets[0]
     let targetDist = Infinity
     for (const pellet of pellets) {
@@ -75,7 +74,6 @@ async function waitUntilPelletEaten(page: Page, target: Pellet) {
     await expect(async() => {
         const update = await getLastUpdate(page)
 
-        // As long as the target pellet still exists, keep steering towards it
         if (update.Pellets[target.Id]) {
             await aimAt(page, update.PlayerPos, target)
         }
@@ -112,7 +110,6 @@ async function joinGame(page: Page) {
 
     await page.locator("#play").click()
 
-    // Wait for first playerpos update from server
     await page.waitForFunction(() => (window as any).lastUpdate)
 
     // Chromium has a weird behavior where it emits a mousemove event at (0, 0) on page load, which steers the blob up-left for a tick
@@ -124,7 +121,6 @@ async function joinGame(page: Page) {
 test("blob moves toward cursor", async({page}) => {
     await joinGame(page)
 
-    // Read start position
     const startPos = await getLastPlayerPos(page)
     // Steer towards the side with more room (1000 is worldSize midpoint)
     const direction = startPos.X < 1000 ? 1: -1
@@ -133,7 +129,6 @@ test("blob moves toward cursor", async({page}) => {
     await page.mouse.move(640 + 300 * direction, 360)
     await page.waitForTimeout(1000)
 
-    // Read end position
     const endPos = await getLastPlayerPos(page)
 
     // Every 33ms tick we move 12.5 pixels at startin size (const stepSize = 12.5), ~375px/s
@@ -161,7 +156,6 @@ test("blob stops at map edge", async({page}) => {
 
     const endPos = await getLastPlayerPos(page)
 
-    // X should still be at 2000, Y never changes
     expect(endPos.X).toBe(2000)
     expect(endPos.Y).toBe(startPos.Y)
 })
@@ -174,10 +168,8 @@ test("eating pellet removes it and grows blob", async({page}) => {
 
     const target = await getNearestPellet(page, update)
 
-    // Wait until target pellet's ID is gone (was eaten)
     await waitUntilPelletEaten(page, target)
 
-    // R should be larger after eating the pellet
     const endPos = await getLastPlayerPos(page)
     expect(endPos.R).toBeGreaterThan(playerPos.R)
 })
@@ -190,15 +182,12 @@ test("eaten pellet gets replaced", async({page}) => {
 
     const target = await getNearestPellet(page, update)
 
-    // Wait until target pellet's ID is gone like in grows blob test
     await waitUntilPelletEaten(page, target)
 
     const end = await getLastUpdate(page)
     const endIds = Object.keys(end.Pellets)
 
-    // pellet map should still be length 50
     expect(endIds.length).toBe(50)
-    // new pellet map should no longer contain the original target pellet's ID
     expect(endIds).not.toContain(String(target.Id))
     // new pellet map has a pellet with ID that DNE in the original
     expect(endIds.some(id => !startIds.includes(id))).toBe(true)
@@ -232,7 +221,6 @@ test("bigger blob eats smaller blob", async({page}) => {
     const eater = page
     await joinGame(eater)
 
-    // Eater finds and eats nearest pellet to gain some size
     const lastUpdate = await getLastUpdate(eater)
     const nearestPellet = await getNearestPellet(eater, lastUpdate)
     await waitUntilPelletEaten(eater, nearestPellet)
@@ -246,7 +234,6 @@ test("bigger blob eats smaller blob", async({page}) => {
     // Prey spawns at a random point and remains still bc mouse is centered
     await joinGame(prey)
 
-    // Larger blob eats smaller
     await waitUntilPreyEaten(eater, prey)
 
     const final = await getLastUpdate(eater)
@@ -270,7 +257,6 @@ test("start screen works", async({page}) => {
     const eater = page
     await joinGame(eater)
 
-    // Eater finds and eats nearest pellet to gain some size
     const lastUpdate = await getLastUpdate(eater)
     const nearestPellet = await getNearestPellet(eater, lastUpdate)
     await waitUntilPelletEaten(eater, nearestPellet)
@@ -283,14 +269,11 @@ test("start screen works", async({page}) => {
     // Prey spawns at a random point and remains still bc mouse is centered
     await joinGame(prey)
 
-    // Larger blob eats smaller
     await waitUntilPreyEaten(eater, prey)
 
-    // Start screen should be visible once prey is dead
     const startScreen = prey.locator("#startScreen")
     await expect(startScreen).toBeVisible()
 
-    // Score should be present on start screen
     await expect(prey.locator("#lastScore")).toContainText("Score: ")
 
     // There's a tiny chance prey can respawn directly under eater if we don't kill it
@@ -298,7 +281,6 @@ test("start screen works", async({page}) => {
 
     await prey.locator("#play").click()
 
-    // Wait for the prey to rejoin
     await expect(async () => {
         const update = await getLastUpdate(prey)
         expect(update.IsDead).toBe(false)
@@ -308,7 +290,6 @@ test("start screen works", async({page}) => {
         expect(update.PlayerPos.R).toBeLessThan(55)
     }).toPass({ timeout: 5_000 })
 
-    // Start screen should no longer be visible
     await expect(startScreen).toBeHidden()
 
     // Get single pixel below center of blob (avoiding name text) to check color of respawned blob
@@ -334,16 +315,12 @@ test("leaderboard ranks by highest mass", async({page}) => {
 
     await eater.mouse.move(640, 360)
 
-    // A second player joins, leaderboard should update.
     const second = await page.context().newPage()
     await joinGame(second)
 
-    // 2 players so leaderboard should have 2 entries
     await expect(page.locator("#leaderboard li")).toHaveCount(2)
     const board = (await getLastUpdate(page)).Leaderboard
-    // Mass values on leaderboard should update correctly
     expect(board[0].Mass).toBeGreaterThan(25)
-    // First leaderboard row should never have a mass lower than subsequent rows
     expect(board[0].Mass).toBeGreaterThanOrEqual(board[1].Mass)
 })
 
@@ -355,7 +332,6 @@ test("chosen name is saved and reloaded", async({page}) => {
     // Server sends the name back on the leaderboard
     await expect(page.locator("#leaderboard")).toContainText("gopher king")
 
-    // Name is still filled in after a reload
     await page.reload()
     await expect(page.locator("#nameInput")).toHaveValue("gopher king")
 })
