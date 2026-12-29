@@ -147,7 +147,7 @@ test("blob stops at map edge", async({page}) => {
 
     // The trip from spawn coords [0, 2000] to map border (x = 2000) is ~375 px/s so ~5.3 seconds worst case
     await expect.poll(
-        () => getLastUpdate(page).then(update => update.PlayerPos.X),
+        () => getLastUpdate(page).then(update => update.PlayerPos.X + Math.floor(update.PlayerPos.R / 2)),
         {timeout: 10000},
     ).toBe(2000)
 
@@ -156,7 +156,7 @@ test("blob stops at map edge", async({page}) => {
 
     const endPos = await getLastPlayerPos(page)
 
-    expect(endPos.X).toBe(2000)
+    expect(endPos.X + Math.floor(endPos.R / 2)).toBe(2000)
     expect(endPos.Y).toBe(startPos.Y)
 })
 

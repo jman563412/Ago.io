@@ -37,19 +37,11 @@ func moveBlob(p player) posUpdate {
 	return thisPlayerBlob
 }
 
-// clampPlayerBlob keeps playerBlob's X and Y within [0, worldSize] to prevent traveling outside the map.
+// clampPlayerBlob keeps playerBlob's X and Y within [margin, worldSize - margin] to prevent traveling outside the map.
 func clampPlayerBlob(playerBlob *posUpdate) {
-	if playerBlob.X < 0 {
-		playerBlob.X = 0
-	} else if playerBlob.X > worldSize {
-		playerBlob.X = worldSize
-	}
-
-	if playerBlob.Y < 0 {
-		playerBlob.Y = 0
-	} else if playerBlob.Y > worldSize {
-		playerBlob.Y = worldSize
-	}
+	margin := playerBlob.R / 2
+	playerBlob.X = max(margin, min(worldSize-margin, playerBlob.X))
+	playerBlob.Y = max(margin, min(worldSize-margin, playerBlob.Y))
 }
 
 // eatPlayers marks a player dead by updating their state when a bigger living blob's radius covers its center.

@@ -69,6 +69,20 @@ let drawnBlobs = {}
 let glideFrom = {}
 let glideStart = 0
 
+// How long an eaten pellet stays on screen, so the blob can be seen rolling over it
+const swallowMs = 150
+/** @typedef {{ Id: number, X: number, Y: number, Mass: number }} Pellet */
+/** @type {{ pellet: Pellet, eatenAt: number }[]} */
+let eatenPellets = []
+
+// pelletsToDraw returns the pellets from the latest update plus the ones that were just eaten.
+/** @returns {Pellet[]} */
+const pelletsToDraw = () => {
+    eatenPellets = eatenPellets.filter(eaten => performance.now() - eaten.eatenAt < swallowMs)
+    return [...Object.values(latestUpdate.Pellets), ...eatenPellets.map(eaten => eaten.pellet)]
+
+}
+
 // loadTopScores pulls the top 5 highest all-time scores from the DB for displaying.
 const loadTopScores = async () => {
     const response = await fetch("/top-scores")
@@ -183,6 +197,13 @@ const connect = () => {
             lastScore.textContent = `Score: ${msg.Score}`
         }
 
+        // Pellets that were in the last update but aren't in this one
+        Object.values(latestUpdate?.Pellets ?? {}).forEach(pellet => {
+            if (!msg.Pellets[pellet.Id]) {
+                eatenPellets.push({ pellet, eatenAt: performance.now()})
+            }
+        })
+
         latestUpdate = msg
 
         glideFrom = drawnBlobs
@@ -207,10 +228,78 @@ playButton.addEventListener("click", () => {
     connect()
 })
 
+const dots = 40
+/** @type {number[]} */
+const jiggle = Array(dots).fill(0) // how far each dot is pushed in or out
+/**
+ * @param {Pos} pos
+ * @param {number} worldSize
+ * @param {Pos[]} things
+ */
+const drawBlob = (pos, worldSize, things) => {
+    // only what's close enough to touch, and not the blob itself
+    const touching = things.filter(thing =>
+        Math.hypot(thing.X - pos.X, thing.Y - pos.Y) < thing.R + pos.R + 10 &&
+        !(thing.X === pos.X && thing.Y === pos.Y)
+    )
+
+    // bigger blobs get more dots, so pellets can't slip between them
+    const perDot = Math.max(1, Math.round(pos.R / 50))
+    const count = dots * perDot
+
+    // first pass: where each dot goes
+    const points = Array.from({ length: count }, (_, i) => {
+        const angle = i / count * 2 * Math.PI // a full turn is 2 * PI
+        const dot = Math.floor(i / perDot)
+        const between = i / perDot - dot
+        const push = jiggle[dot] * (1 - between) + jiggle[(dot + 1) % dots] * between
+
+        let r = pos.R + push
+        for (const thing of touching) {
+            // thing.R - distance = how deep the dot is in the thing, pos.R - r = how deep it is in this blob
+            while (r > 0 && thing.R - Math.hypot(pos.X + Math.cos(angle) * r - thing.X, pos.Y + Math.sin(angle) * r - thing.Y) > pos.R - r) {
+                r -= 1
+            }
+        }
+
+        return {
+            x: Math.max(0, Math.min(worldSize, pos.X + Math.cos(angle) * r)),
+            y: Math.max(0, Math.min(worldSize, pos.Y + Math.sin(angle) * r))
+        }
+    })
+
+    // second pass: draw each dot averaged with its neighbors
+    canvasContext.beginPath()
+    for (let i = 0; i < count; i++) {
+        const prev = points[(i + count - 1) % count]
+        const next = points[(i + 1) % count]
+        canvasContext.lineTo(
+            (prev.x + points[i].x * 2 + next.x) / 4,
+            (prev.y + points[i].y * 2 + next.y) / 4
+        )
+    }
+
+    canvasContext.closePath() // connects the last dot to the first, or else the border has a gap
+    canvasContext.fill()
+
+    canvasContext.save()
+    canvasContext.clip() // only draw inside the blob from here on
+    canvasContext.lineWidth = 12
+    canvasContext.stroke()
+    canvasContext.restore() // turns the clip off and puts lineWidth back
+}
+
 // drawFrame uses the server's latest update to continuously draw new frames on the client between the actual server updates.
 const drawFrame = () => {
     if (latestUpdate) {
         const msg = latestUpdate
+
+        for (let i = 0; i < dots; i++) {
+            const prev = jiggle[(i + dots - 1) % dots]
+            const next = jiggle[(i + 1) % dots]
+            jiggle[i] = jiggle[i] * 0.98 + (Math.random() - 0.5) * 2.5
+            jiggle[i] = (prev + jiggle[i] * 2 + next) / 4 // average with both neighbors, so no dot sticks out alone (which creates a jagged look)
+        }
 
         // Reset offset from previous frame's setTransform
         canvasContext.setTransform(1, 0, 0, 1, 0, 0)
@@ -220,7 +309,7 @@ const drawFrame = () => {
 
         const worldSize = msg.WorldSize
 
-        const pellets = msg.Pellets
+        const pellets = pelletsToDraw()
         // How far through the current 'glide' this frame is from 0 to 1. Time since latest update arrived / time per glide.
         const t = Math.min(1, (performance.now() - glideStart) / glideMs)
 
@@ -256,28 +345,30 @@ const drawFrame = () => {
         canvasContext.strokeStyle = "white"
         canvasContext.strokeRect(0, 0, worldSize, worldSize)
 
-        Object.values(pellets).forEach(pellet => {
+        pellets.forEach(pellet => {
             canvasContext.beginPath()
             canvasContext.arc(pellet.X, pellet.Y, 10 * Math.sqrt(pellet.Mass), 0, 2 * Math.PI)
             canvasContext.fillStyle = pelletColors[pellet.Id % pelletColors.length]
             canvasContext.fill()
         })
 
-        canvasContext.fillStyle = "yellow"
+        /**@type {Pos[]} */
+        const things = pellets.map(pellet => ({X: pellet.X, Y: pellet.Y, R: 10 * Math.sqrt(pellet.Mass)}))
         Object.entries(msg.AllBlobs).forEach(([id, blob]) => {
-            const lerpPos = lerp(glideFrom[id], blob, t)
-            newDrawn[id] = lerpPos
+            newDrawn[id] = lerp(glideFrom[id], blob, t)
+            things.push(newDrawn[id])
+        })
 
-            canvasContext.beginPath()
-            canvasContext.arc(lerpPos.X, lerpPos.Y, lerpPos.R, 0, 2 * Math.PI)
-            canvasContext.fill()
+        canvasContext.fillStyle = "yellow"
+        canvasContext.strokeStyle = "#a0a000"
+        Object.keys(msg.AllBlobs).forEach(id => {
+            drawBlob(newDrawn[id], worldSize, things)
         })
 
         if (!msg.IsDead) {
-            canvasContext.beginPath()
             canvasContext.fillStyle = "red"
-            canvasContext.arc(playerPos.X, playerPos.Y, playerPos.R, 0, 2 * Math.PI)
-            canvasContext.fill()
+            canvasContext.strokeStyle = "#a00000"
+            drawBlob(playerPos, worldSize, things)
         }
 
         // Must use JS to style blob names because entire canvas is one HTML element.

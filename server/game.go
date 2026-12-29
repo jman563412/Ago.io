@@ -124,8 +124,8 @@ func buildBlobsMap(playerMap map[int64]player) map[int64]blobUpdate {
 // randomSpawn returns a posUpdate with random X/Y positions and an r of initialPlayerRadius for a new or restarting player.
 func randomSpawn() posUpdate {
 	return posUpdate{
-		rand.Intn(worldSize),
-		rand.Intn(worldSize),
+		initialPlayerRadius/2 + rand.Intn(worldSize-initialPlayerRadius),
+		initialPlayerRadius/2 + rand.Intn(worldSize-initialPlayerRadius),
 		initialPlayerRadius,
 	}
 }
