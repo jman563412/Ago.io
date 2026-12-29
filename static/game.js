@@ -207,10 +207,33 @@ playButton.addEventListener("click", () => {
     connect()
 })
 
+const dots = 40
+/** @type {number[]} */
+const jiggle = Array(dots).fill(0) // how far each dot is pushed in or out
+/** @param {Pos} pos */
+const drawBlob = (pos) => {
+    canvasContext.beginPath()
+    for (let i = 0; i < dots; i++) {
+        const angle = i / dots * 2 * Math.PI // a full turn is 2 * PI
+        const r = pos.R + jiggle[i]
+        const x = pos.X + Math.cos(angle) * r
+        const y = pos.Y + Math.sin(angle) * r
+        canvasContext.lineTo(x, y) // line from previous dot to this one
+    }
+    canvasContext.fill()
+}
+
 // drawFrame uses the server's latest update to continuously draw new frames on the client between the actual server updates.
 const drawFrame = () => {
     if (latestUpdate) {
         const msg = latestUpdate
+
+        for (let i = 0; i < dots; i++) {
+            const prev = jiggle[(i + dots - 1) % dots]
+            const next = jiggle[(i + 1) % dots]
+            jiggle[i] = jiggle[i] * 0.98 + (Math.random() - 0.5) * 2.5
+            jiggle[i] = (prev + jiggle[i] * 2 + next) / 4 // average with both neighbors, so no dot sticks out alone (which creates a jagged look)
+        }
 
         // Reset offset from previous frame's setTransform
         canvasContext.setTransform(1, 0, 0, 1, 0, 0)
@@ -267,17 +290,12 @@ const drawFrame = () => {
         Object.entries(msg.AllBlobs).forEach(([id, blob]) => {
             const lerpPos = lerp(glideFrom[id], blob, t)
             newDrawn[id] = lerpPos
-
-            canvasContext.beginPath()
-            canvasContext.arc(lerpPos.X, lerpPos.Y, lerpPos.R, 0, 2 * Math.PI)
-            canvasContext.fill()
+            drawBlob(lerpPos)
         })
 
         if (!msg.IsDead) {
-            canvasContext.beginPath()
             canvasContext.fillStyle = "red"
-            canvasContext.arc(playerPos.X, playerPos.Y, playerPos.R, 0, 2 * Math.PI)
-            canvasContext.fill()
+            drawBlob(playerPos)
         }
 
         // Must use JS to style blob names because entire canvas is one HTML element.
