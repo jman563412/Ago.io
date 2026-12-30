@@ -46,3 +46,17 @@ jobs:
           tags: |
             ghcr.io/jman563412/agoio:latest
             ghcr.io/jman563412/agoio:${{ github.sha }}
+  deploy:
+      needs: image
+      runs-on: ubuntu-latest
+      permissions: {}
+      concurrency: deploy
+      steps:
+        - env:
+            DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          run: |
+            mkdir -p ~/.ssh
+            echo "$DEPLOY_KEY" > ~/.ssh/deploy_key
+            chmod 600 ~/.ssh/deploy_key
+            echo "agoio.justind.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDV0zT5aIawIdq+KFXM0p40J/cN6i8ohERYju3WDP8BD" > ~/.ssh/known_hosts
+            ssh -i ~/.ssh/deploy_key -o ConnectTimeout=20 root@agoio.justind.dev
