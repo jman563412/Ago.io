@@ -60,8 +60,10 @@ func buildLeaderBoard(playerMap map[int64]player) []LeaderboardEntry {
 		playerB := playerMap[b]
 
 		// Sorting by mass (highest mass goes first)
-		if playerA.mass != playerB.mass {
-			return cmp.Compare(playerB.mass, playerA.mass)
+		massA := totalMass(playerA)
+		massB := totalMass(playerB)
+		if massA != massB {
+			return cmp.Compare(massB, massA)
 		}
 
 		// If the masses are the same, we just compare their ids to avoid reshuffling.
@@ -74,7 +76,7 @@ func buildLeaderBoard(playerMap map[int64]player) []LeaderboardEntry {
 		thisPlayer := playerMap[thisId]
 		entries = append(entries, LeaderboardEntry{
 			Name: thisPlayer.name,
-			Mass: int(thisPlayer.mass),
+			Mass: int(totalMass(thisPlayer)),
 		})
 	}
 

@@ -41,7 +41,9 @@ func GameTickerLoop(inputChan <-chan ClientMsg) {
 					continue
 				}
 
-				thisPlayer.blobPosition = moveBlob(piece{thisPlayer.blobPosition, thisPlayer.mass}, thisPlayer.cursorTarget)
+				for i, thisPiece := range thisPlayer.pieces {
+					thisPlayer.pieces[i].position = moveBlob(thisPiece, thisPlayer.cursorTarget)
+				}
 				pelletsEaten += eatPellets(&thisPlayer)
 
 				playerMap[playerId] = thisPlayer
@@ -83,8 +85,7 @@ func handleClientMsg(msg ClientMsg, playerMap map[int64]player, updateChansMap m
 			googleID:     msg.googleID,
 			color:        msg.color,
 			cursorTarget: initialPos,
-			blobPosition: initialPos,
-			mass:         initialPlayerMass,
+			pieces:       []piece{{initialPos, initialPlayerMass}},
 		}
 		log.Println("Ticker Loop chans map has ", len(updateChansMap), " players remaining")
 	} else if msg.isLeaving {
@@ -110,14 +111,15 @@ func buildBlobsMap(playerMap map[int64]player) map[int64]blobUpdate {
 			continue
 		}
 
-		thisBlobUpdate := blobUpdate{
-			player.blobPosition.X,
-			player.blobPosition.Y,
-			player.blobPosition.R,
-			player.name,
-			player.color,
+		for _, thisPiece := range player.pieces {
+			AllBlobs[playerId] = blobUpdate{
+				thisPiece.position.X,
+				thisPiece.position.Y,
+				thisPiece.position.R,
+				player.name,
+				player.color,
+			}
 		}
-		AllBlobs[playerId] = thisBlobUpdate
 	}
 
 	return AllBlobs
@@ -141,9 +143,8 @@ func resetRound(playerMap map[int64]player) {
 		if !player.isDead {
 			finishLife(player)
 			newPosUpdate := randomSpawn()
-			player.blobPosition = newPosUpdate
+			player.pieces = []piece{{newPosUpdate, initialPlayerMass}}
 			player.cursorTarget = newPosUpdate
-			player.mass = initialPlayerMass
 			player.score = 0
 			playerMap[playerId] = player
 		}

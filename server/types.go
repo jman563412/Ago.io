@@ -17,16 +17,15 @@ type piece struct {
 }
 
 type player struct {
-	name string
-	cursorTarget,
-	blobPosition posUpdate
-	mass        float64
-	isDead      bool
-	isBot       bool
-	wanderUntil time.Time
-	score       float64
-	googleID    string // "" for guests and bots
-	color       int
+	name         string
+	cursorTarget posUpdate
+	pieces       []piece
+	isDead       bool
+	isBot        bool
+	wanderUntil  time.Time
+	score        float64
+	googleID     string // "" for guests and bots
+	color        int
 }
 
 type posUpdate struct {

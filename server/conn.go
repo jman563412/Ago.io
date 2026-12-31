@@ -97,8 +97,8 @@ func sendPlayerUpdates(playerMap map[int64]player, updateChansMap map[int64]chan
 		nearbyBlobs := make(map[int64]blobUpdate)
 
 		for pelletId, thisPellet := range pelletMapCopy {
-			if math.Abs(float64(player.blobPosition.X-thisPellet.X)) <= viewDistance &&
-				math.Abs(float64(player.blobPosition.Y-thisPellet.Y)) <= viewDistance {
+			if math.Abs(float64(player.pieces[0].position.X-thisPellet.X)) <= viewDistance &&
+				math.Abs(float64(player.pieces[0].position.Y-thisPellet.Y)) <= viewDistance {
 				nearbyPellets[pelletId] = thisPellet
 			}
 		}
@@ -107,15 +107,15 @@ func sendPlayerUpdates(playerMap map[int64]player, updateChansMap map[int64]chan
 			// Add the blob's radius to viewDistance so a big blob still shows when only its edge is in range (since coordinates are at the blob's center)
 			limit := float64(viewDistance + thisBlob.R)
 
-			if math.Abs(float64(player.blobPosition.X-thisBlob.X)) <= limit &&
-				math.Abs(float64(player.blobPosition.Y-thisBlob.Y)) <= limit {
+			if math.Abs(float64(player.pieces[0].position.X-thisBlob.X)) <= limit &&
+				math.Abs(float64(player.pieces[0].position.Y-thisBlob.Y)) <= limit {
 				nearbyBlobs[blobId] = thisBlob
 			}
 		}
 
 		thisClientUpdate := ClientUpdate{
 			nearbyPellets,
-			player.blobPosition,
+			player.pieces[0].position,
 			nearbyBlobs,
 			player.isDead,
 			roundSecondsLeft,

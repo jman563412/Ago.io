@@ -27,8 +27,7 @@ func syncBots(playerMap map[int64]player, humans int) {
 					playerMap[playerId] = player{
 						name:         thisPlayer.name,
 						cursorTarget: botPos,
-						blobPosition: botPos,
-						mass:         initialPlayerMass,
+						pieces:       []piece{{botPos, initialPlayerMass}},
 						isBot:        true,
 						color:        thisPlayer.color,
 					}
@@ -50,8 +49,7 @@ func syncBots(playerMap map[int64]player, humans int) {
 			newBot := player{
 				name:         randomName(),
 				cursorTarget: botPos,
-				blobPosition: botPos,
-				mass:         initialPlayerMass,
+				pieces:       []piece{{botPos, initialPlayerMass}},
 				isDead:       false,
 				isBot:        true,
 				color:        rand.Intn(blobColorCount),
@@ -81,13 +79,13 @@ func steerBots(playerMap map[int64]player) {
 
 		nearestLarger, found := nearestLargerBlob(playerMap, playerId)
 		if found {
-			dx := thisPlayer.blobPosition.X - nearestLarger.X
-			dy := thisPlayer.blobPosition.Y - nearestLarger.Y
+			dx := thisPlayer.pieces[0].position.X - nearestLarger.X
+			dy := thisPlayer.pieces[0].position.Y - nearestLarger.Y
 			dist := math.Hypot(float64(dx), float64(dy))
 
 			if dist > 0 {
-				thisPlayer.cursorTarget.X = thisPlayer.blobPosition.X + int(float64(dx)/dist*1000)
-				thisPlayer.cursorTarget.Y = thisPlayer.blobPosition.Y + int(float64(dy)/dist*1000)
+				thisPlayer.cursorTarget.X = thisPlayer.pieces[0].position.X + int(float64(dx)/dist*1000)
+				thisPlayer.cursorTarget.Y = thisPlayer.pieces[0].position.Y + int(float64(dy)/dist*1000)
 				playerMap[playerId] = thisPlayer
 				continue
 			}
@@ -96,8 +94,8 @@ func steerBots(playerMap map[int64]player) {
 		if now.After(thisPlayer.wanderUntil) {
 			angle := rand.Float64() * 2 * math.Pi
 
-			thisPlayer.cursorTarget.X = thisPlayer.blobPosition.X + int(math.Cos(angle)*2500)
-			thisPlayer.cursorTarget.Y = thisPlayer.blobPosition.Y + int(math.Sin(angle)*2500)
+			thisPlayer.cursorTarget.X = thisPlayer.pieces[0].position.X + int(math.Cos(angle)*2500)
+			thisPlayer.cursorTarget.Y = thisPlayer.pieces[0].position.Y + int(math.Sin(angle)*2500)
 
 			thisPlayer.wanderUntil = now.Add(time.Duration(1000+rand.Intn(4001)) * time.Millisecond)
 
@@ -109,41 +107,41 @@ func steerBots(playerMap map[int64]player) {
 // nearestSmallerBlob returns the position of the nearest blob that is living and smaller than the given bot's blob, and it returns a bool representing whether a smaller blob was actually found.
 func nearestSmallerBlob(playerMap map[int64]player, botId int64) (posUpdate, bool) {
 	thisBot := playerMap[botId]
-	var selectedPlayer player
+	var selectedPosition posUpdate
 	found := false
 	dist := math.Inf(1)
 
 	for thisPlayerId, thisPlayer := range playerMap {
-		if thisPlayerId != botId && !thisPlayer.isDead && thisPlayer.blobPosition.R < thisBot.blobPosition.R {
-			distToPlayer := distance(thisPlayer.blobPosition.X, thisPlayer.blobPosition.Y, thisBot.blobPosition.X, thisBot.blobPosition.Y)
+		if thisPlayerId != botId && !thisPlayer.isDead && thisPlayer.pieces[0].position.R < thisBot.pieces[0].position.R {
+			distToPlayer := distance(thisPlayer.pieces[0].position.X, thisPlayer.pieces[0].position.Y, thisBot.pieces[0].position.X, thisBot.pieces[0].position.Y)
 			if distToPlayer < dist {
 				dist = distToPlayer
-				selectedPlayer = thisPlayer
+				selectedPosition = thisPlayer.pieces[0].position
 				found = true
 			}
 		}
 	}
 
-	return selectedPlayer.blobPosition, found
+	return selectedPosition, found
 }
 
 // nearestLargerBlob returns the position of the nearest blob that is living, larger than the given bot's blob, and within fleeRadius. It also returns a bool representing whether a larger blob was actually found.
 func nearestLargerBlob(playerMap map[int64]player, botId int64) (posUpdate, bool) {
 	thisBot := playerMap[botId]
-	var selectedPlayer player
+	var selectedPosition posUpdate
 	found := false
 	dist := math.Inf(1)
 
 	for thisPlayerId, thisPlayer := range playerMap {
-		if thisPlayerId != botId && !thisPlayer.isDead && thisPlayer.blobPosition.R > thisBot.blobPosition.R {
-			distToPlayer := distance(thisPlayer.blobPosition.X, thisPlayer.blobPosition.Y, thisBot.blobPosition.X, thisBot.blobPosition.Y)
+		if thisPlayerId != botId && !thisPlayer.isDead && thisPlayer.pieces[0].position.R > thisBot.pieces[0].position.R {
+			distToPlayer := distance(thisPlayer.pieces[0].position.X, thisPlayer.pieces[0].position.Y, thisBot.pieces[0].position.X, thisBot.pieces[0].position.Y)
 			if distToPlayer < dist && distToPlayer < fleeRadius {
 				dist = distToPlayer
-				selectedPlayer = thisPlayer
+				selectedPosition = thisPlayer.pieces[0].position
 				found = true
 			}
 		}
 	}
 
-	return selectedPlayer.blobPosition, found
+	return selectedPosition, found
 }

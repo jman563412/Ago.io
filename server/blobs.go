@@ -57,16 +57,16 @@ func eatPlayers(playerMap map[int64]player) {
 				continue
 			}
 
-			if thisEater.blobPosition.R > thisPrey.blobPosition.R {
-				dist := distance(thisEater.blobPosition.X, thisEater.blobPosition.Y, thisPrey.blobPosition.X, thisPrey.blobPosition.Y)
+			if thisEater.pieces[0].position.R > thisPrey.pieces[0].position.R {
+				dist := distance(thisEater.pieces[0].position.X, thisEater.pieces[0].position.Y, thisPrey.pieces[0].position.X, thisPrey.pieces[0].position.Y)
 
-				if dist < float64(thisEater.blobPosition.R) {
+				if dist < float64(thisEater.pieces[0].position.R) {
 					finishLife(thisPrey)
 					thisPrey.isDead = true
 
-					thisEater.mass = min(thisEater.mass+thisPrey.mass, maxPlayerMass)
-					thisEater.score += thisPrey.mass
-					thisEater.blobPosition.R = radiusFor(thisEater.mass)
+					thisEater.pieces[0].mass = min(thisEater.pieces[0].mass+thisPrey.pieces[0].mass, maxPlayerMass)
+					thisEater.score += thisPrey.pieces[0].mass
+					thisEater.pieces[0].position.R = radiusFor(thisEater.pieces[0].mass)
 
 					playerMap[eaterId] = thisEater
 					playerMap[preyId] = thisPrey
@@ -78,16 +78,29 @@ func eatPlayers(playerMap map[int64]player) {
 
 // decayBlobs shrinks each living blob with a mass higher than decayStartMass by decayPercent of its mass (but never below decayStartMass).
 func decayBlobs(playerMap map[int64]player) {
-	for playerId, player := range playerMap {
-		if !player.isDead {
-			if player.mass > decayStartMass {
-				massLoss := player.mass * decayPercent
-				player.mass = max(decayStartMass, player.mass-massLoss)
-				player.blobPosition.R = radiusFor(player.mass)
-				playerMap[playerId] = player
+	for _, player := range playerMap {
+		if player.isDead {
+			continue
+		}
+
+		for i := range player.pieces {
+			thisPiece := &player.pieces[i]
+			if thisPiece.mass > decayStartMass {
+				massLoss := thisPiece.mass * decayPercent
+				thisPiece.mass = max(decayStartMass, thisPiece.mass-massLoss)
+				thisPiece.position.R = radiusFor(thisPiece.mass)
 			}
 		}
 	}
+}
+
+// totalMass returns the combined mass of all player pieces
+func totalMass(p player) float64 {
+	total := 0.0
+	for _, thisPiece := range p.pieces {
+		total += thisPiece.mass
+	}
+	return total
 }
 
 // distance returns the distance between (x1, y1) and (x2, y2) using pythagorean.
