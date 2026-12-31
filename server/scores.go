@@ -81,6 +81,8 @@ func finishLife(p player) {
 // topScoresHandler returns a handler that responds with the 5 highest scores of all time as JSON.
 func topScoresHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+
 		// Signed-in players' scores show the account's current name, so renaming updates their old scores too
 		// Guests have no account (users.name is NULL from the LEFT JOIN) so they keep the name saved with the score
 		// Highest first, and the older score wins a tie
