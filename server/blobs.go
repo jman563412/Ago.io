@@ -9,27 +9,27 @@ func stepSizeFor(r int) float64 {
 
 // moveBlob returns a player's blob position after one step toward its cursor target and clamps it within the world borders.
 // If the target is closer than one step, the blob snaps to it.
-func moveBlob(p player) posUpdate {
-	xDist := p.cursorTarget.X - p.blobPosition.X
-	yDist := p.cursorTarget.Y - p.blobPosition.Y
+func moveBlob(p piece, target posUpdate) posUpdate {
+	xDist := target.X - p.position.X
+	yDist := target.Y - p.position.Y
 	dist := math.Hypot(float64(xDist), float64(yDist))
 
 	var thisPlayerBlob posUpdate
 
-	step := stepSizeFor(p.blobPosition.R)
+	step := stepSizeFor(p.position.R)
 
 	if dist < step {
 		thisPlayerBlob = posUpdate{
-			p.cursorTarget.X,
-			p.cursorTarget.Y,
-			p.blobPosition.R,
+			target.X,
+			target.Y,
+			p.position.R,
 		}
 	} else {
 		stepsToCursor := dist / step
 		thisPlayerBlob = posUpdate{
-			p.blobPosition.X + int(math.Round(float64(xDist)/stepsToCursor)),
-			p.blobPosition.Y + int(math.Round(float64(yDist)/stepsToCursor)),
-			p.blobPosition.R,
+			p.position.X + int(math.Round(float64(xDist)/stepsToCursor)),
+			p.position.Y + int(math.Round(float64(yDist)/stepsToCursor)),
+			p.position.R,
 		}
 	}
 	clampPlayerBlob(&thisPlayerBlob)

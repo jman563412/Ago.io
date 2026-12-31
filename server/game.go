@@ -41,7 +41,7 @@ func GameTickerLoop(inputChan <-chan ClientMsg) {
 					continue
 				}
 
-				thisPlayer.blobPosition = moveBlob(thisPlayer)
+				thisPlayer.blobPosition = moveBlob(piece{thisPlayer.blobPosition, thisPlayer.mass}, thisPlayer.cursorTarget)
 				pelletsEaten += eatPellets(&thisPlayer)
 
 				playerMap[playerId] = thisPlayer

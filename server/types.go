@@ -11,6 +11,11 @@ type pellet struct {
 	Mass int
 }
 
+type piece struct {
+	position posUpdate
+	mass     float64
+}
+
 type player struct {
 	name string
 	cursorTarget,
