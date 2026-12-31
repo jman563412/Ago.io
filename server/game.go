@@ -81,6 +81,7 @@ func handleClientMsg(msg ClientMsg, playerMap map[int64]player, updateChansMap m
 		playerMap[msg.id] = player{
 			name:         msg.name,
 			googleID:     msg.googleID,
+			color:        msg.color,
 			cursorTarget: initialPos,
 			blobPosition: initialPos,
 			mass:         initialPlayerMass,
@@ -114,6 +115,7 @@ func buildBlobsMap(playerMap map[int64]player) map[int64]blobUpdate {
 			player.blobPosition.Y,
 			player.blobPosition.R,
 			player.name,
+			player.color,
 		}
 		AllBlobs[playerId] = thisBlobUpdate
 	}

@@ -59,6 +59,25 @@
         text-align: center;
     }
 
+    #colorPicker {
+        display: flex;
+        justify-content: center;
+        gap: 6px;
+        margin: 10px 0;
+    }
+
+    #colorPicker button {
+        width: 26px;
+        height: 26px;
+        padding: 0;
+        border: 3px solid transparent;
+        border-radius: 50%;
+    }
+
+    #colorPicker button.selected {
+        border-color: white;
+    }
+
     #startScreen a {
         color: lightblue;
     }
@@ -74,6 +93,7 @@
     <h1>Agoio</h1>
     <p id="lastScore" hidden></p>
     <input id="nameInput" maxLength="18" placeholder="Name" />
+    <div id="colorPicker"></div>
     <button id="play">Play as guest</button>
     <p id="account" hidden>Best: <span id="best"></span> | <a href="/auth/logout">Sign out</a></p>
     <p><a id="signIn" href="/auth/google/login"><img src="google-signin.svg" alt="Sign in with Google" width="162" height="36"></a></p>

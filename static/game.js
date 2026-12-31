@@ -1,5 +1,7 @@
 // @ts-check
 const pelletColors = ["limegreen", "deepskyblue", "orchid", "orange", "turquoise", "mediumpurple"]
+// blobColors must match the blobColorCount on the server
+const blobColors = ["red", "yellow", "royalblue", "hotpink", "darkorange", "mediumseagreen", "blueviolet", "turquoise"]
 const showTimerAtSeconds = 300
 const gridSize = 50 // Width of each background grid square in world pixels
 const maxWheelZoom = 1.5
@@ -30,6 +32,26 @@ if (!playButton) throw new Error("Unable to get play button")
 const nameInput = /** @type {HTMLInputElement | null} */ (document.getElementById("nameInput"))
 if (!nameInput) throw new Error("Unable to get name input")
 nameInput.value = localStorage.getItem("name") ?? ""
+
+const colorPicker = document.getElementById("colorPicker")
+if (!colorPicker) throw new Error("Unable to get color picker")
+
+let myColor = Number(localStorage.getItem("color") ?? 0)
+if (!blobColors[myColor]) myColor = 0
+const swatches = blobColors.map((color, i) => {
+    const swatch = document.createElement("button")
+    swatch.style.backgroundColor = color
+    swatch.title = color
+    swatch.classList.toggle("selected", i === myColor)
+    swatch.addEventListener("click", () => {
+        swatches[myColor].classList.remove("selected")
+        myColor = i
+        swatch.classList.add("selected")
+        localStorage.setItem("color", String(i))
+    })
+    return swatch
+})
+colorPicker.replaceChildren(...swatches)
 
 const lastScore = document.getElementById("lastScore")
 if (!lastScore) throw new Error("Unable to get last score")
@@ -156,7 +178,7 @@ const connect = () => {
     drawnBlobs = {}
 
     const protocol = location.protocol === "https:" ? "wss://" : "ws://"
-    const socket = new WebSocket(protocol + location.host + "/ws?name=" + encodeURIComponent(nameInput.value))
+    const socket = new WebSocket(protocol + location.host + "/ws?name=" + encodeURIComponent(nameInput.value) + "&color=" + myColor)
     currentSocket = socket
 
     // Connections can hang without an error, start over if this one hasn't opened in time
@@ -359,15 +381,14 @@ const drawFrame = () => {
             things.push(newDrawn[id])
         })
 
-        canvasContext.fillStyle = "yellow"
-        canvasContext.strokeStyle = "#a0a000"
-        Object.keys(msg.AllBlobs).forEach(id => {
+        canvasContext.strokeStyle = "rgb(0 0 0 / 37%)"
+        Object.entries(msg.AllBlobs).forEach(([id, blob]) => {
+            canvasContext.fillStyle = blobColors[blob.Color]
             drawBlob(newDrawn[id], worldSize, things)
         })
 
         if (!msg.IsDead) {
-            canvasContext.fillStyle = "red"
-            canvasContext.strokeStyle = "#a00000"
+            canvasContext.fillStyle = blobColors[myColor]
             drawBlob(playerPos, worldSize, things)
         }
 
