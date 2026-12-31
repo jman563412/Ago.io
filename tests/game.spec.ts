@@ -361,3 +361,13 @@ test("picked color is saved and sent to the server", async({page}) => {
         expect(Object.values(update.AllBlobs).map(blob => blob.Color)).toContain(2)
     }).toPass({ timeout: 5_000 })
 })
+
+test("canvas follows window size", async({page}) => {
+    await page.setViewportSize({ width: 640, height: 400 })
+    await joinGame(page)
+
+    await page.setViewportSize({ width: 1280, height: 720 })
+
+    await expect(page.locator("#maincanvas")).toHaveJSProperty("width", 1280)
+    await expect(page.locator("#maincanvas")).toHaveJSProperty("height", 720)
+})

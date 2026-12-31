@@ -8,8 +8,12 @@ const maxWheelZoom = 1.5
 
 const mainCanvas = /** @type {HTMLCanvasElement} */ (document.getElementById("maincanvas"))
 
-mainCanvas.width = window.innerWidth
-mainCanvas.height = window.innerHeight
+const resizeCanvas = () => {
+    mainCanvas.width = window.innerWidth
+    mainCanvas.height = window.innerHeight
+}
+resizeCanvas()
+window.addEventListener("resize", resizeCanvas)
 
 const canvasContext = mainCanvas.getContext("2d")
 if (!canvasContext) throw new Error("Unable to get 2d canvas context")
