@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"math/rand"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -32,6 +33,15 @@ func cleanName(name string) string {
 	}
 
 	return name
+}
+
+// cleanColor converts a player's chosen color to a number or returns 0 if missing/invalid.
+func cleanColor(raw string) int {
+	color, err := strconv.Atoi(raw)
+	if err != nil || color < 0 || color >= blobColorCount {
+		return 0
+	}
+	return color
 }
 
 // buildLeaderBoard builds the list of LeaderboardEntry for rendering on the client.

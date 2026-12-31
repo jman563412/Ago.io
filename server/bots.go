@@ -30,6 +30,7 @@ func syncBots(playerMap map[int64]player, humans int) {
 						blobPosition: botPos,
 						mass:         initialPlayerMass,
 						isBot:        true,
+						color:        thisPlayer.color,
 					}
 				}
 			}
@@ -53,6 +54,7 @@ func syncBots(playerMap map[int64]player, humans int) {
 				mass:         initialPlayerMass,
 				isDead:       false,
 				isBot:        true,
+				color:        rand.Intn(blobColorCount),
 			}
 			playerMap[botId] = newBot
 		}

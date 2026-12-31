@@ -27,6 +27,7 @@ const leaderBoardSize = 5
 const viewDistance = 2000
 const maxNameLength = 18
 const maxPelletMass = 3 // Each pellet's mass is random between [1, maxPelletMass]
+const blobColorCount = 8
 
 // Initial threshold for snapping to cursor. Also used to scale down the new step sizes as blobs grow.
 const stepSize = 12.5

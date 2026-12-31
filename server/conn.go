@@ -16,6 +16,7 @@ func wsHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		log.Println("WS path hit")
 		name := cleanName(r.URL.Query().Get("name"))
+		color := cleanColor(r.URL.Query().Get("color"))
 		googleID := googleIDFor(db, r)
 		if googleID != "" {
 			_, err := db.Exec("UPDATE users SET name = ? WHERE google_id = ?", name, googleID)
@@ -38,6 +39,7 @@ func wsHandler(db *sql.DB) http.HandlerFunc {
 			updateChan: thisUpdateChan,
 			name:       name,
 			googleID:   googleID,
+			color:      color,
 		}
 		tickerInputChan <- joinMsg
 

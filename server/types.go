@@ -21,6 +21,7 @@ type player struct {
 	wanderUntil time.Time
 	score       float64
 	googleID    string // "" for guests and bots
+	color       int
 }
 
 type posUpdate struct {
@@ -48,6 +49,7 @@ type ClientMsg struct {
 	cursorPos  posUpdate
 	name       string
 	googleID   string
+	color      int
 }
 
 type LeaderboardEntry struct {
@@ -59,5 +61,6 @@ type blobUpdate struct {
 	X,
 	Y,
 	R int
-	Name string
+	Name  string
+	Color int
 }

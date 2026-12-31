@@ -14,7 +14,7 @@ type Pellet = {
 type ClientUpdate = {
     Pellets: Record<string, Pellet>,
     PlayerPos: PosUpdate,
-    AllBlobs: Record<string, PosUpdate>, // JSON object keys are always strings
+    AllBlobs: Record<string, PosUpdate & {Color: number }>, // JSON object keys are always strings
     IsDead: boolean,
     Leaderboard: { Name: string, Mass: number }[],
     Score: number,
@@ -345,4 +345,19 @@ test("sign in link goes to Google", async({page}) => {
     await page.goto("/")
     await expect(page.locator("#signIn")).toBeVisible()
     await expect(page.locator("#account")).toBeHidden()
+})
+
+test("picked color is saved and sent to the server", async({page}) => {
+    await page.goto("/")
+    await page.locator("#colorPicker button").nth(2).click()
+
+    await page.reload()
+    await expect(page.locator("#colorPicker button").nth(2)).toHaveClass("selected")
+
+    await page.locator("#play").click()
+
+    await expect(async () => {
+        const update = await getLastUpdate(page)
+        expect(Object.values(update.AllBlobs).map(blob => blob.Color)).toContain(2)
+    }).toPass({ timeout: 5_000 })
 })
