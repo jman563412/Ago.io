@@ -172,6 +172,8 @@ const zoomFor = (r) => {
     return windowScale * Math.min(1, (64 / r) ** 0.4) * wheelZoom
 }
 
+let splitPressed = false
+
 /** @type {WebSocket | null} */
 let currentSocket = null
 
@@ -241,8 +243,10 @@ const connect = () => {
         if (socket.readyState === WebSocket.OPEN) {
             socket.send(JSON.stringify({
                 "X": Math.round(msg.PlayerPos.X + (mouseCoordX - window.innerWidth / 2) / zoom),
-                "Y": Math.round(msg.PlayerPos.Y + (mouseCoordY - window.innerHeight / 2) / zoom)
+                "Y": Math.round(msg.PlayerPos.Y + (mouseCoordY - window.innerHeight / 2) / zoom),
+                "Split": splitPressed,
             }))
+            splitPressed = false
         }
     })
 }
@@ -439,6 +443,13 @@ requestAnimationFrame(drawFrame)
 window.addEventListener("mousemove", (event) => {
     mouseCoordX = event.clientX
     mouseCoordY = event.clientY
+})
+
+window.addEventListener("keydown", (event) => {
+    if (event.code === "Space" && startScreen.hidden && !event.repeat) {
+        event.preventDefault()
+        splitPressed = true
+    }
 })
 
 window.addEventListener("wheel", (event) => {

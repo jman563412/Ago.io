@@ -57,13 +57,13 @@ func wsHandler(db *sql.DB) http.HandlerFunc {
 	}
 }
 
-// clientPosReadLoop reads cursor positions from conn (respective client connection) and forwards them to updateChan for processing.
+// clientPosReadLoop reads cursor positions and split presses from conn (respective client connection) and forwards them to updateChan for processing.
 // On a failed read it sends a leave message for the player and exits.
 func clientPosReadLoop(conn *websocket.Conn, thisPlayerId int64, updateChan chan<- ClientMsg) {
 	for {
-		thisPosUpdate := posUpdate{}
+		input := clientInput{}
 
-		err := conn.ReadJSON(&thisPosUpdate)
+		err := conn.ReadJSON(&input)
 		if err != nil {
 			log.Print("Error receiving client position: ", err)
 			cliLeavingUpdate := ClientMsg{
@@ -76,9 +76,10 @@ func clientPosReadLoop(conn *websocket.Conn, thisPlayerId int64, updateChan chan
 		}
 
 		cliUpdate := ClientMsg{
-			id:        thisPlayerId,
-			isJoining: false,
-			cursorPos: thisPosUpdate,
+			id:          thisPlayerId,
+			isJoining:   false,
+			cursorPos:   posUpdate{X: input.X, Y: input.Y},
+			isSplitting: input.Split,
 		}
 		updateChan <- cliUpdate
 	}

@@ -74,7 +74,8 @@ func GameTickerLoop(inputChan <-chan ClientMsg) {
 }
 
 // handleClientMsg applies a ClientMsg to the game state.
-// A join msg adds the player at a random position, a leave msg removes the player and closes their update channel. Anything else updates the player's cursor target.
+// A join msg adds the player at a random position, a leave msg removes the player and closes their update channel.
+// Otherwise it updates the player's cursor target, and updates the player's pieces during a split.
 // Player score is saved if leaving.
 func handleClientMsg(msg ClientMsg, playerMap map[int64]player, updateChansMap map[int64]chan ClientUpdate) {
 	if msg.isJoining {
@@ -97,6 +98,9 @@ func handleClientMsg(msg ClientMsg, playerMap map[int64]player, updateChansMap m
 	} else {
 		thisPlayer := playerMap[msg.id]
 		thisPlayer.cursorTarget = msg.cursorPos
+		if msg.isSplitting && !thisPlayer.isDead {
+			splitPieces(&thisPlayer)
+		}
 		playerMap[msg.id] = thisPlayer
 	}
 }

@@ -46,15 +46,22 @@ type ClientUpdate struct {
 	Score            int
 }
 
+type clientInput struct {
+	X,
+	Y int
+	Split bool
+}
+
 type ClientMsg struct {
-	id         int64
-	isJoining  bool
-	isLeaving  bool
-	updateChan chan ClientUpdate
-	cursorPos  posUpdate
-	name       string
-	googleID   string
-	color      int
+	id          int64
+	isJoining   bool
+	isLeaving   bool
+	updateChan  chan ClientUpdate
+	cursorPos   posUpdate
+	name        string
+	googleID    string
+	color       int
+	isSplitting bool
 }
 
 type LeaderboardEntry struct {

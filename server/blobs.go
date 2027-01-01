@@ -12,6 +12,47 @@ func newPiece(position posUpdate, mass float64) piece {
 	return piece{counter.Add(1), position, mass}
 }
 
+// splitPieces updates a player's pieces list during a split.
+// For each piece having a mass of at least minSplitMass, that piece's mass is halved, and the new half spawns toward the cursor.
+// Only up to maxPieces pieces are allowed.
+func splitPieces(p *player) {
+	newHalves := []piece{}
+
+	for i := range p.pieces {
+		if len(p.pieces)+len(newHalves) >= maxPieces {
+			break
+		}
+
+		thisPiece := &p.pieces[i]
+		if thisPiece.mass < minSplitMass {
+			continue
+		}
+
+		thisPiece.mass /= 2
+		thisPiece.position.R = radiusFor(thisPiece.mass)
+
+		xDist := float64(p.cursorTarget.X - thisPiece.position.X)
+		yDist := float64(p.cursorTarget.Y - thisPiece.position.Y)
+		dist := math.Hypot(xDist, yDist)
+		if dist == 0 {
+			xDist = 1
+			dist = 1
+		}
+
+		gap := float64(thisPiece.position.R * 2)
+		newPos := posUpdate{
+			thisPiece.position.X + int(xDist/dist*gap),
+			thisPiece.position.Y + int(yDist/dist*gap),
+			thisPiece.position.R,
+		}
+		clampPlayerBlob(&newPos)
+
+		newHalves = append(newHalves, newPiece(newPos, thisPiece.mass))
+	}
+
+	p.pieces = append(p.pieces, newHalves...)
+}
+
 // moveBlob returns a player's blob position after one step toward its cursor target and clamps it within the world borders.
 // If the target is closer than one step, the blob snaps to it.
 func moveBlob(p piece, target posUpdate) posUpdate {
