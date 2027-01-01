@@ -371,3 +371,34 @@ test("canvas follows window size", async({page}) => {
     await expect(page.locator("#maincanvas")).toHaveJSProperty("width", 1280)
     await expect(page.locator("#maincanvas")).toHaveJSProperty("height", 720)
 })
+
+test("space splits blob in two", async({page}) => {
+    await joinGame(page)
+
+    // A new blob is under the 35 mass minimum, so space does nothing
+    await page.keyboard.press("Space")
+    await page.waitForTimeout(200)
+    expect(Object.keys((await getLastUpdate(page)).AllBlobs).length).toBe(1)
+
+    // Eat pellets until it hits R of 60, 36 mass, enough to split.
+    while ((await getLastPlayerPos(page)).R < 60) {
+        const nearestPellet = await getNearestPellet(page, await getLastUpdate(page))
+        await waitUntilPelletEaten(page, nearestPellet)
+    }
+
+    // Aim at map center so new half doesn't launch into a border
+    const startPos = await getLastPlayerPos(page)
+    await aimAt(page, startPos, {X: 1000, Y: 1000})
+    await page.keyboard.press("Space")
+
+    await expect(async() => {
+        const halves = Object.values((await getLastUpdate(page)).AllBlobs)
+        expect(halves.length).toBe(2)
+        expect(halves[0].R).toBeLessThan(startPos.R)
+        expect(halves[1].R).toBeLessThan(startPos.R)
+
+        // New half lands about 380 px away, 250 leaves room for slow updates
+        const dist = Math.hypot(halves[0].X - halves[1].X, halves[0].Y - halves[1].Y)
+        expect(dist).toBeGreaterThan(250)
+    }).toPass({timeout: 3_000, intervals: [100]})
+})
