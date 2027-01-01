@@ -18,21 +18,29 @@ const initialPlayerRadius = 50
 const decayPercent = 0.002                                                // Percent of blob mass that is lost per second after exceeding decayStartMass
 const initialPlayerMass = initialPlayerRadius * initialPlayerRadius / 100 // Starting mass, worked out from radiusFor() -> radius = 10 * sqrt(mass) -> mass = radius^2 / 100
 const decayStartMass = 100                                                // Threshold where mass decay starts (radiusFor(100) gives an R of 100)
-const maxPlayerMass = 900                                                 // Maximum mass a blob can reach (radiusFor(900) gives an R of 300)
+const maxPlayerMass = 22500                                               // Maximum mass a player piece can reach (radiusFor(22500) gives an R of 1500)
 const roundDuration = 15 * time.Minute
 const minBlobs = 25                            // The minimum number of blobs on the map, bots + humans
-const fleeRadius = 400                         // Bot only runs from larger blobs that are within this many pixels
+const fleeRadius = 100                         // Bot only runs when a larger piece's edge is within this many pixels
 var botsDisabled = os.Getenv("NO_BOTS") == "1" // Env var for toggling bots, disabled during tests
 const leaderBoardSize = 5
-const viewDistance = 2000
+const viewDistance = 2000 // Minimum distance from the player camera for which the server sends pellets/blobs.
 const maxNameLength = 18
 const maxPelletMass = 3 // Each pellet's mass is random between [1, maxPelletMass]
 const blobColorCount = 8
+const minSplitMass = 35             // Minimum mass required for a piece to split
+const maxPieces = 16                // Maximum separate pieces a player can have at once
+const launchDistance = 300          // During a split each piece is launched (its radius) * 2 + launchDistance
+const launchRate = 0.1              // Fraction of the remaining launch distance covered each tick
+const launchDoneDistance = 20       // Distance remaining in the launch at which the launch is considered finished
+const maxPush = 20                  // The most px a piece is pushed per pair, per pushPass
+const pushPasses = 3                // Number of times per tick the pushing step runs
+const mergeDelay = 30 * time.Second // Time after a split before the halves can merge
 
 // Initial threshold for snapping to cursor. Also used to scale down the new step sizes as blobs grow.
 const stepSize = 12.5
 
-// Client ID generator
+// Client and blob piece ID generator
 var counter atomic.Int64
 
 // Used by handlers to send client conn updates to ticker loop

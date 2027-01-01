@@ -41,7 +41,16 @@ func GameTickerLoop(inputChan <-chan ClientMsg) {
 					continue
 				}
 
-				thisPlayer.blobPosition = moveBlob(thisPlayer)
+				for i, thisPiece := range thisPlayer.pieces {
+					thisPlayer.pieces[i].position = moveBlob(thisPiece, thisPlayer.cursorTarget)
+					launchPiece(&thisPlayer.pieces[i])
+				}
+				// Runs 3 times because pushing one pair of pieces can push into a third piece
+				for range pushPasses {
+					pushApart(&thisPlayer)
+				}
+				mergePieces(&thisPlayer)
+
 				pelletsEaten += eatPellets(&thisPlayer)
 
 				playerMap[playerId] = thisPlayer
@@ -72,7 +81,8 @@ func GameTickerLoop(inputChan <-chan ClientMsg) {
 }
 
 // handleClientMsg applies a ClientMsg to the game state.
-// A join msg adds the player at a random position, a leave msg removes the player and closes their update channel. Anything else updates the player's cursor target.
+// A join msg adds the player at a random position, a leave msg removes the player and closes their update channel.
+// Otherwise it updates the player's cursor target, and updates the player's pieces during a split.
 // Player score is saved if leaving.
 func handleClientMsg(msg ClientMsg, playerMap map[int64]player, updateChansMap map[int64]chan ClientUpdate) {
 	if msg.isJoining {
@@ -83,8 +93,7 @@ func handleClientMsg(msg ClientMsg, playerMap map[int64]player, updateChansMap m
 			googleID:     msg.googleID,
 			color:        msg.color,
 			cursorTarget: initialPos,
-			blobPosition: initialPos,
-			mass:         initialPlayerMass,
+			pieces:       []piece{newPiece(initialPos, initialPlayerMass)},
 		}
 		log.Println("Ticker Loop chans map has ", len(updateChansMap), " players remaining")
 	} else if msg.isLeaving {
@@ -96,28 +105,33 @@ func handleClientMsg(msg ClientMsg, playerMap map[int64]player, updateChansMap m
 	} else {
 		thisPlayer := playerMap[msg.id]
 		thisPlayer.cursorTarget = msg.cursorPos
+		if msg.isSplitting && !thisPlayer.isDead {
+			splitPieces(&thisPlayer)
+		}
 		playerMap[msg.id] = thisPlayer
 	}
 }
 
-// buildBlobsMap builds and returns the map of every living player's blobUpdate for client updates, keyed by player ID.
+// buildBlobsMap builds and returns the map of every living player's blobUpdate for client updates.
+// There is one blobUpdate per player piece, each keyed by its ID.
 func buildBlobsMap(playerMap map[int64]player) map[int64]blobUpdate {
 	AllBlobs := make(map[int64]blobUpdate)
-	for playerId, player := range playerMap {
+	for _, player := range playerMap {
 
 		// Dead players aren't drawn for anyone so they're omitted from AllBlobs in the clients' updates
 		if player.isDead {
 			continue
 		}
 
-		thisBlobUpdate := blobUpdate{
-			player.blobPosition.X,
-			player.blobPosition.Y,
-			player.blobPosition.R,
-			player.name,
-			player.color,
+		for _, thisPiece := range player.pieces {
+			AllBlobs[thisPiece.id] = blobUpdate{
+				thisPiece.position.X,
+				thisPiece.position.Y,
+				thisPiece.position.R,
+				player.name,
+				player.color,
+			}
 		}
-		AllBlobs[playerId] = thisBlobUpdate
 	}
 
 	return AllBlobs
@@ -141,9 +155,8 @@ func resetRound(playerMap map[int64]player) {
 		if !player.isDead {
 			finishLife(player)
 			newPosUpdate := randomSpawn()
-			player.blobPosition = newPosUpdate
+			player.pieces = []piece{newPiece(newPosUpdate, initialPlayerMass)}
 			player.cursorTarget = newPosUpdate
-			player.mass = initialPlayerMass
 			player.score = 0
 			playerMap[playerId] = player
 		}

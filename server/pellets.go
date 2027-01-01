@@ -27,14 +27,18 @@ func eatPellets(p *player) int {
 	pelletsEaten := 0
 
 	for pelletId, thisPellet := range pelletMap {
-		dist := distance(p.blobPosition.X, p.blobPosition.Y, thisPellet.X, thisPellet.Y)
+		for i := range p.pieces {
+			thisPiece := &p.pieces[i]
+			dist := distance(thisPiece.position.X, thisPiece.position.Y, thisPellet.X, thisPellet.Y)
 
-		if dist < float64(p.blobPosition.R) {
-			delete(pelletMap, pelletId)
-			p.mass = min(p.mass+float64(thisPellet.Mass), maxPlayerMass)
-			p.score += float64(thisPellet.Mass)
-			p.blobPosition.R = radiusFor(p.mass)
-			pelletsEaten += 1
+			if dist < float64(thisPiece.position.R) {
+				delete(pelletMap, pelletId)
+				thisPiece.mass = min(thisPiece.mass+float64(thisPellet.Mass), maxPlayerMass)
+				thisPiece.position.R = radiusFor(thisPiece.mass)
+				p.score += float64(thisPellet.Mass)
+				pelletsEaten += 1
+				break
+			}
 		}
 	}
 
