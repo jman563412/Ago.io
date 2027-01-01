@@ -1,6 +1,9 @@
 package main
 
-import "math"
+import (
+	"math"
+	"time"
+)
 
 // stepSizeFor returns the distance a blob of radius r moves per tick. The step size shrinks as the blob grows.
 func stepSizeFor(r int) float64 {
@@ -18,9 +21,12 @@ func newPiece(position posUpdate, mass float64) piece {
 
 // splitPieces updates a player's pieces list during a split.
 // For each piece having a mass of at least minSplitMass, that piece's mass is halved, the new half launches from the old half's position toward the cursor.
+// The split halves are unable to merge until mergeDelay has passed.
 // Only up to maxPieces pieces are allowed.
 func splitPieces(p *player) {
 	newHalves := []piece{}
+
+	mergeAt := time.Now().Add(mergeDelay)
 
 	for i := range p.pieces {
 		if len(p.pieces)+len(newHalves) >= maxPieces {
@@ -32,6 +38,7 @@ func splitPieces(p *player) {
 			continue
 		}
 
+		thisPiece.mergeAt = mergeAt
 		thisPiece.mass /= 2
 		thisPiece.position.R = radiusFor(thisPiece.mass)
 
@@ -44,6 +51,8 @@ func splitPieces(p *player) {
 		}
 
 		newHalf := newPiece(thisPiece.position, thisPiece.mass)
+		newHalf.mergeAt = mergeAt
+
 		distToTravel := float64(thisPiece.position.R*2 + launchDistance)
 
 		// launchX/launchY is distance left to fly (not speed)
@@ -70,7 +79,7 @@ func launchPiece(p *piece) {
 }
 
 // pushApart pushes each overlapping player piece apart by half of the overlap, up to maxPush.
-// Pieces that are still launching are skipped.
+// Pieces that are still launching or ready to merge are skipped.
 func pushApart(p *player) {
 	for i := range p.pieces {
 		for j := i + 1; j < len(p.pieces); j++ {
@@ -79,6 +88,10 @@ func pushApart(p *player) {
 
 			// Skip pieces that are still flying
 			if math.Hypot(a.launchX, a.launchY) > launchDoneDistance || math.Hypot(b.launchX, b.launchY) > launchDoneDistance {
+				continue
+			}
+
+			if canMerge(*a, *b) {
 				continue
 			}
 
@@ -108,6 +121,45 @@ func pushApart(p *player) {
 			clampPlayerBlob(&b.position)
 		}
 	}
+}
+
+// canMerge returns whether both pieces have passed their mergeAt time.
+func canMerge(a, b piece) bool {
+	now := time.Now()
+	return now.After(a.mergeAt) && now.After(b.mergeAt)
+}
+
+// mergePieces combines 2 pieces that can merge once larger covers smaller's center. Larger one gains the mass, up to maxPlayerMass.
+func mergePieces(p *player) {
+	remaining := []piece{}
+
+	for _, thisPiece := range p.pieces {
+		merged := false
+
+		for i := range remaining {
+			other := &remaining[i]
+			dist := distance(thisPiece.position.X, thisPiece.position.Y, other.position.X, other.position.Y)
+
+			// Once the split piece has passed the merge timer and the dist check (larger piece must cover smaller's center), it can merge.
+			if canMerge(thisPiece, *other) && dist < float64(max(thisPiece.position.R, other.position.R)) {
+				combinedMass := min(thisPiece.mass+other.mass, maxPlayerMass)
+				if thisPiece.mass > other.mass {
+					// merged piece keeps the larger piece's position and ID
+					*other = thisPiece
+				}
+				other.mass = combinedMass
+				other.position.R = radiusFor(combinedMass)
+				merged = true
+				break
+			}
+		}
+
+		if !merged {
+			remaining = append(remaining, thisPiece)
+		}
+	}
+
+	p.pieces = remaining
 }
 
 // moveBlob returns a player's blob position after one step toward its cursor target and clamps it within the world borders.

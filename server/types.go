@@ -17,6 +17,7 @@ type piece struct {
 	mass     float64
 	launchX,
 	launchY float64
+	mergeAt time.Time
 }
 
 type player struct {

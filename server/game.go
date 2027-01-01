@@ -49,6 +49,7 @@ func GameTickerLoop(inputChan <-chan ClientMsg) {
 				for range pushPasses {
 					pushApart(&thisPlayer)
 				}
+				mergePieces(&thisPlayer)
 
 				pelletsEaten += eatPellets(&thisPlayer)
 
