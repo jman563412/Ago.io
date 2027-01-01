@@ -15,6 +15,8 @@ type piece struct {
 	id       int64
 	position posUpdate
 	mass     float64
+	launchX,
+	launchY float64
 }
 
 type player struct {

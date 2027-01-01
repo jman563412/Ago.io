@@ -9,11 +9,15 @@ func stepSizeFor(r int) float64 {
 
 // newPiece returns a piece with the given position and mass and a new unique ID.
 func newPiece(position posUpdate, mass float64) piece {
-	return piece{counter.Add(1), position, mass}
+	return piece{
+		id:       counter.Add(1),
+		position: position,
+		mass:     mass,
+	}
 }
 
 // splitPieces updates a player's pieces list during a split.
-// For each piece having a mass of at least minSplitMass, that piece's mass is halved, and the new half spawns toward the cursor.
+// For each piece having a mass of at least minSplitMass, that piece's mass is halved, the new half launches from the old half's position toward the cursor.
 // Only up to maxPieces pieces are allowed.
 func splitPieces(p *player) {
 	newHalves := []piece{}
@@ -39,18 +43,30 @@ func splitPieces(p *player) {
 			dist = 1
 		}
 
-		gap := float64(thisPiece.position.R * 2)
-		newPos := posUpdate{
-			thisPiece.position.X + int(xDist/dist*gap),
-			thisPiece.position.Y + int(yDist/dist*gap),
-			thisPiece.position.R,
-		}
-		clampPlayerBlob(&newPos)
+		newHalf := newPiece(thisPiece.position, thisPiece.mass)
+		distToTravel := float64(thisPiece.position.R*2 + launchDistance)
 
-		newHalves = append(newHalves, newPiece(newPos, thisPiece.mass))
+		// launchX/launchY is distance left to fly (not speed)
+		newHalf.launchX = xDist / dist * distToTravel
+		newHalf.launchY = yDist / dist * distToTravel
+
+		newHalves = append(newHalves, newHalf)
 	}
 
 	p.pieces = append(p.pieces, newHalves...)
+}
+
+// launchPiece moves a piece by launchRate of its remaining launch distance. This does nothing to a piece that isn't launching.
+func launchPiece(p *piece) {
+	moveX := p.launchX * launchRate
+	moveY := p.launchY * launchRate
+
+	p.position.X += int(math.Round(moveX))
+	p.position.Y += int(math.Round(moveY))
+	clampPlayerBlob(&p.position)
+
+	p.launchX -= moveX
+	p.launchY -= moveY
 }
 
 // moveBlob returns a player's blob position after one step toward its cursor target and clamps it within the world borders.
