@@ -85,7 +85,7 @@ func handleClientMsg(msg ClientMsg, playerMap map[int64]player, updateChansMap m
 			googleID:     msg.googleID,
 			color:        msg.color,
 			cursorTarget: initialPos,
-			pieces:       []piece{{initialPos, initialPlayerMass}},
+			pieces:       []piece{newPiece(initialPos, initialPlayerMass)},
 		}
 		log.Println("Ticker Loop chans map has ", len(updateChansMap), " players remaining")
 	} else if msg.isLeaving {
@@ -101,10 +101,11 @@ func handleClientMsg(msg ClientMsg, playerMap map[int64]player, updateChansMap m
 	}
 }
 
-// buildBlobsMap builds and returns the map of every living player's blobUpdate for client updates, keyed by player ID.
+// buildBlobsMap builds and returns the map of every living player's blobUpdate for client updates.
+// There is one blobUpdate per player piece, each keyed by its ID.
 func buildBlobsMap(playerMap map[int64]player) map[int64]blobUpdate {
 	AllBlobs := make(map[int64]blobUpdate)
-	for playerId, player := range playerMap {
+	for _, player := range playerMap {
 
 		// Dead players aren't drawn for anyone so they're omitted from AllBlobs in the clients' updates
 		if player.isDead {
@@ -112,7 +113,7 @@ func buildBlobsMap(playerMap map[int64]player) map[int64]blobUpdate {
 		}
 
 		for _, thisPiece := range player.pieces {
-			AllBlobs[playerId] = blobUpdate{
+			AllBlobs[thisPiece.id] = blobUpdate{
 				thisPiece.position.X,
 				thisPiece.position.Y,
 				thisPiece.position.R,
@@ -143,7 +144,7 @@ func resetRound(playerMap map[int64]player) {
 		if !player.isDead {
 			finishLife(player)
 			newPosUpdate := randomSpawn()
-			player.pieces = []piece{{newPosUpdate, initialPlayerMass}}
+			player.pieces = []piece{newPiece(newPosUpdate, initialPlayerMass)}
 			player.cursorTarget = newPosUpdate
 			player.score = 0
 			playerMap[playerId] = player

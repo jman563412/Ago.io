@@ -32,7 +32,7 @@ const blobColorCount = 8
 // Initial threshold for snapping to cursor. Also used to scale down the new step sizes as blobs grow.
 const stepSize = 12.5
 
-// Client ID generator
+// Client and blob piece ID generator
 var counter atomic.Int64
 
 // Used by handlers to send client conn updates to ticker loop

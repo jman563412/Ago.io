@@ -12,6 +12,7 @@ type pellet struct {
 }
 
 type piece struct {
+	id       int64
 	position posUpdate
 	mass     float64
 }

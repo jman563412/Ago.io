@@ -7,6 +7,11 @@ func stepSizeFor(r int) float64 {
 	return stepSize * math.Sqrt(float64(initialPlayerRadius)/float64(r))
 }
 
+// newPiece returns a piece with the given position and mass and a new unique ID.
+func newPiece(position posUpdate, mass float64) piece {
+	return piece{counter.Add(1), position, mass}
+}
+
 // moveBlob returns a player's blob position after one step toward its cursor target and clamps it within the world borders.
 // If the target is closer than one step, the blob snaps to it.
 func moveBlob(p piece, target posUpdate) posUpdate {

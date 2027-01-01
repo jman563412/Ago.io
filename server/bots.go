@@ -27,7 +27,7 @@ func syncBots(playerMap map[int64]player, humans int) {
 					playerMap[playerId] = player{
 						name:         thisPlayer.name,
 						cursorTarget: botPos,
-						pieces:       []piece{{botPos, initialPlayerMass}},
+						pieces:       []piece{newPiece(botPos, initialPlayerMass)},
 						isBot:        true,
 						color:        thisPlayer.color,
 					}
@@ -49,7 +49,7 @@ func syncBots(playerMap map[int64]player, humans int) {
 			newBot := player{
 				name:         randomName(),
 				cursorTarget: botPos,
-				pieces:       []piece{{botPos, initialPlayerMass}},
+				pieces:       []piece{newPiece(botPos, initialPlayerMass)},
 				isDead:       false,
 				isBot:        true,
 				color:        rand.Intn(blobColorCount),
