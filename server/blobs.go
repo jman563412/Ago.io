@@ -69,6 +69,47 @@ func launchPiece(p *piece) {
 	p.launchY -= moveY
 }
 
+// pushApart pushes each overlapping player piece apart by half of the overlap, up to maxPush.
+// Pieces that are still launching are skipped.
+func pushApart(p *player) {
+	for i := range p.pieces {
+		for j := i + 1; j < len(p.pieces); j++ {
+			a := &p.pieces[i]
+			b := &p.pieces[j]
+
+			// Skip pieces that are still flying
+			if math.Hypot(a.launchX, a.launchY) > launchDoneDistance || math.Hypot(b.launchX, b.launchY) > launchDoneDistance {
+				continue
+			}
+
+			xDist := float64(b.position.X - a.position.X)
+			yDist := float64(b.position.Y - a.position.Y)
+			dist := math.Hypot(xDist, yDist)
+			overlap := float64(a.position.R+b.position.R) - dist
+			if overlap <= 0 {
+				continue
+			}
+
+			if dist == 0 {
+				xDist = 1
+				dist = 1
+			}
+
+			// maxPush prevents a huge overlap from being corrected in one jump
+			push := min(overlap/2, maxPush)
+			pushX := int(math.Round(xDist / dist * push))
+			pushY := int(math.Round(yDist / dist * push))
+
+			a.position.X -= pushX
+			a.position.Y -= pushY
+			b.position.X += pushX
+			b.position.Y += pushY
+			clampPlayerBlob(&a.position)
+			clampPlayerBlob(&b.position)
+		}
+	}
+}
+
 // moveBlob returns a player's blob position after one step toward its cursor target and clamps it within the world borders.
 // If the target is closer than one step, the blob snaps to it.
 func moveBlob(p piece, target posUpdate) posUpdate {

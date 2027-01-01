@@ -28,10 +28,13 @@ const viewDistance = 2000
 const maxNameLength = 18
 const maxPelletMass = 3 // Each pellet's mass is random between [1, maxPelletMass]
 const blobColorCount = 8
-const minSplitMass = 35    // Minimum mass required for a piece to split
-const maxPieces = 16       // Maximum separate pieces a player can have at once
-const launchDistance = 300 // During a split each piece is launched (its radius) * 2 + launchDistance.
-const launchRate = 0.1     // Fraction of the remaining launch distance covered each tick.
+const minSplitMass = 35       // Minimum mass required for a piece to split
+const maxPieces = 16          // Maximum separate pieces a player can have at once
+const launchDistance = 300    // During a split each piece is launched (its radius) * 2 + launchDistance
+const launchRate = 0.1        // Fraction of the remaining launch distance covered each tick
+const launchDoneDistance = 20 // Distance remaining in the launch at which the launch is considered finished
+const maxPush = 20            // The most px a piece is pushed per pair, per pushPass
+const pushPasses = 3          // Number of times per tick the pushing step runs
 
 // Initial threshold for snapping to cursor. Also used to scale down the new step sizes as blobs grow.
 const stepSize = 12.5

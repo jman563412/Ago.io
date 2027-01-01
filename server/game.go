@@ -45,6 +45,11 @@ func GameTickerLoop(inputChan <-chan ClientMsg) {
 					thisPlayer.pieces[i].position = moveBlob(thisPiece, thisPlayer.cursorTarget)
 					launchPiece(&thisPlayer.pieces[i])
 				}
+				// Runs 3 times because pushing one pair of pieces can push into a third piece
+				for range pushPasses {
+					pushApart(&thisPlayer)
+				}
+
 				pelletsEaten += eatPellets(&thisPlayer)
 
 				playerMap[playerId] = thisPlayer
