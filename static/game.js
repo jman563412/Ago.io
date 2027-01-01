@@ -85,7 +85,7 @@ const glideMs = 60
 // How long to wait for the game connection to open before trying again
 const connectTimeoutMs = 3000
 
-// drawnBlobs holds each blob's position from the last drawn frame. Uses ID as key for other blobs and .me for the client's blob.
+// drawnBlobs holds each blob's position from the last drawn frame. Uses ID as key for other blobs and .me for the client's camera.
 /** @typedef {{ X: number, Y: number, R: number }} Pos */
 /** @type {Record<string, Pos>} */
 let drawnBlobs = {}
@@ -163,7 +163,7 @@ const lerp = (from, to, t) => {
     }
 }
 
-// zoomFor returns how many screen pixels one world pixel takes up for a blob of radius r.
+// zoomFor returns how many screen pixels one world pixel takes up for the sum of the player pieces' radii r.
 // Scales with the window so every screen sees about the same area, and zooms out as the blob grows.
 // Also scales with the scroll wheel.
 /** @param {number} r */
@@ -238,7 +238,7 @@ const connect = () => {
         glideStart = performance.now()
 
         // Blob trails the server slightly, so an offset based on the drawn position would aim a few pixels off.
-        // blob position + (mouse - center) / zoom = mouse's world position = the target the server steers the blob towards
+        // camera position + (mouse - center) / zoom = mouse's world position = the target the server steers the blob towards
         const zoom = zoomFor(msg.PlayerPos.R)
         if (socket.readyState === WebSocket.OPEN) {
             socket.send(JSON.stringify({
@@ -348,7 +348,7 @@ const drawFrame = () => {
         const playerPos = lerp(glideFrom.me, msg.PlayerPos, t)
         newDrawn.me = playerPos
 
-        // For inner world, border and circle, translate canvas such that circle remains centered
+        // For inner world, border and circle, translate canvas such that the camera remains centered
         const midpointX = window.innerWidth / 2
         const midpointY = window.innerHeight / 2
         // world position * zoom + offset = screen position, same for Y, always centered
@@ -394,11 +394,6 @@ const drawFrame = () => {
             canvasContext.fillStyle = blobColors[blob.Color]
             drawBlob(newDrawn[id], worldSize, things)
         })
-
-        if (!msg.IsDead) {
-            canvasContext.fillStyle = blobColors[myColor]
-            drawBlob(playerPos, worldSize, things)
-        }
 
         // Must use JS to style blob names because entire canvas is one HTML element.
         canvasContext.textAlign = "center"

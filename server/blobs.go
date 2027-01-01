@@ -167,6 +167,20 @@ func decayBlobs(playerMap map[int64]player) {
 	}
 }
 
+// cameraFor returns the average position of the player's pieces, with R as the sum of the radii.
+func cameraFor(p player) posUpdate {
+	camera := posUpdate{}
+	for _, thisPiece := range p.pieces {
+		camera.X += thisPiece.position.X
+		camera.Y += thisPiece.position.Y
+		camera.R += thisPiece.position.R
+	}
+
+	camera.X /= len(p.pieces)
+	camera.Y /= len(p.pieces)
+	return camera
+}
+
 // totalMass returns the combined mass of all player pieces
 func totalMass(p player) float64 {
 	total := 0.0
