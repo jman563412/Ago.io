@@ -60,20 +60,12 @@ func syncBots(playerMap map[int64]player, humans int) {
 }
 
 // steerBots updates the cursorTarget of every living bot player.
-// In order of priority, steerBots either 1: Steers towards the nearest living smaller blob 2: Steers away from the nearest larger blob within fleeRadius or 3: Moves the bots in a random direction for a random amount of time between 1 and 5 seconds.
+// In order of priority, steerBots either 1: Steers away from the nearest larger piece within fleeRadius, 2: Steers towards the nearest living smaller piece or 3: Moves the bots in a random direction for a random amount of time between 1 and 5 seconds.
 func steerBots(playerMap map[int64]player) {
 	now := time.Now()
 
 	for playerId, thisPlayer := range playerMap {
 		if !thisPlayer.isBot || thisPlayer.isDead {
-			continue
-		}
-
-		nearestSmaller, found := nearestSmallerBlob(playerMap, playerId)
-		if found {
-			thisPlayer.cursorTarget.X = nearestSmaller.X
-			thisPlayer.cursorTarget.Y = nearestSmaller.Y
-			playerMap[playerId] = thisPlayer
 			continue
 		}
 
@@ -91,6 +83,14 @@ func steerBots(playerMap map[int64]player) {
 			}
 		}
 
+		nearestSmaller, found := nearestSmallerBlob(playerMap, playerId)
+		if found {
+			thisPlayer.cursorTarget.X = nearestSmaller.X
+			thisPlayer.cursorTarget.Y = nearestSmaller.Y
+			playerMap[playerId] = thisPlayer
+			continue
+		}
+
 		if now.After(thisPlayer.wanderUntil) {
 			angle := rand.Float64() * 2 * math.Pi
 
@@ -104,19 +104,23 @@ func steerBots(playerMap map[int64]player) {
 	}
 }
 
-// nearestSmallerBlob returns the position of the nearest blob that is living and smaller than the given bot's blob, and it returns a bool representing whether a smaller blob was actually found.
+// nearestSmallerBlob returns the position of the nearest living player's piece that is smaller than the given bot's blob, and it returns a bool representing whether a smaller piece was actually found.
 func nearestSmallerBlob(playerMap map[int64]player, botId int64) (posUpdate, bool) {
-	thisBot := playerMap[botId]
+	botPos := playerMap[botId].pieces[0].position
 	var selectedPosition posUpdate
 	found := false
 	dist := math.Inf(1)
 
 	for thisPlayerId, thisPlayer := range playerMap {
-		if thisPlayerId != botId && !thisPlayer.isDead && thisPlayer.pieces[0].position.R < thisBot.pieces[0].position.R {
-			distToPlayer := distance(thisPlayer.pieces[0].position.X, thisPlayer.pieces[0].position.Y, thisBot.pieces[0].position.X, thisBot.pieces[0].position.Y)
-			if distToPlayer < dist {
-				dist = distToPlayer
-				selectedPosition = thisPlayer.pieces[0].position
+		if thisPlayerId == botId || thisPlayer.isDead {
+			continue
+		}
+
+		for _, thisPiece := range thisPlayer.pieces {
+			distToPiece := distance(thisPiece.position.X, thisPiece.position.Y, botPos.X, botPos.Y)
+			if thisPiece.position.R < botPos.R && distToPiece < dist {
+				dist = distToPiece
+				selectedPosition = thisPiece.position
 				found = true
 			}
 		}
@@ -125,19 +129,23 @@ func nearestSmallerBlob(playerMap map[int64]player, botId int64) (posUpdate, boo
 	return selectedPosition, found
 }
 
-// nearestLargerBlob returns the position of the nearest blob that is living, larger than the given bot's blob, and within fleeRadius. It also returns a bool representing whether a larger blob was actually found.
+// nearestLargerBlob returns the position of the nearest living player piece that is larger than the given bot's blob and whose edge is within fleeRadius of the bot. It also returns a bool representing whether a larger piece was actually found.
 func nearestLargerBlob(playerMap map[int64]player, botId int64) (posUpdate, bool) {
-	thisBot := playerMap[botId]
+	botPos := playerMap[botId].pieces[0].position
 	var selectedPosition posUpdate
 	found := false
 	dist := math.Inf(1)
 
 	for thisPlayerId, thisPlayer := range playerMap {
-		if thisPlayerId != botId && !thisPlayer.isDead && thisPlayer.pieces[0].position.R > thisBot.pieces[0].position.R {
-			distToPlayer := distance(thisPlayer.pieces[0].position.X, thisPlayer.pieces[0].position.Y, thisBot.pieces[0].position.X, thisBot.pieces[0].position.Y)
-			if distToPlayer < dist && distToPlayer < fleeRadius {
-				dist = distToPlayer
-				selectedPosition = thisPlayer.pieces[0].position
+		if thisPlayerId == botId || thisPlayer.isDead {
+			continue
+		}
+
+		for _, thisPiece := range thisPlayer.pieces {
+			distToEdge := distance(thisPiece.position.X, thisPiece.position.Y, botPos.X, botPos.Y) - float64(thisPiece.position.R)
+			if thisPiece.position.R > botPos.R && distToEdge < dist && distToEdge < fleeRadius {
+				dist = distToEdge
+				selectedPosition = thisPiece.position
 				found = true
 			}
 		}

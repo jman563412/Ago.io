@@ -21,7 +21,7 @@ const decayStartMass = 100                                                // Thr
 const maxPlayerMass = 22500                                               // Maximum mass a player piece can reach (radiusFor(22500) gives an R of 1500)
 const roundDuration = 15 * time.Minute
 const minBlobs = 25                            // The minimum number of blobs on the map, bots + humans
-const fleeRadius = 400                         // Bot only runs from larger blobs that are within this many pixels
+const fleeRadius = 100                         // Bot only runs when a larger piece's edge is within this many pixels
 var botsDisabled = os.Getenv("NO_BOTS") == "1" // Env var for toggling bots, disabled during tests
 const leaderBoardSize = 5
 const viewDistance = 2000 // Minimum distance from the player camera for which the server sends pellets/blobs.
