@@ -274,6 +274,12 @@ func cameraFor(p player) posUpdate {
 	return camera
 }
 
+// viewDistanceFor returns how far from the camera to send pellets/blobs. It's at least viewDistance and scales with the client zoom.
+// This must have the opposite logic of zoomFor in game.js. This widens the view instead of shrinking.
+func viewDistanceFor(r int) float64 {
+	return max(viewDistance, 1000*math.Pow(float64(r)/64, 0.4))
+}
+
 // totalMass returns the combined mass of all player pieces
 func totalMass(p player) float64 {
 	total := 0.0

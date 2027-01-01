@@ -18,13 +18,13 @@ const initialPlayerRadius = 50
 const decayPercent = 0.002                                                // Percent of blob mass that is lost per second after exceeding decayStartMass
 const initialPlayerMass = initialPlayerRadius * initialPlayerRadius / 100 // Starting mass, worked out from radiusFor() -> radius = 10 * sqrt(mass) -> mass = radius^2 / 100
 const decayStartMass = 100                                                // Threshold where mass decay starts (radiusFor(100) gives an R of 100)
-const maxPlayerMass = 900                                                 // Maximum mass a blob can reach (radiusFor(900) gives an R of 300)
+const maxPlayerMass = 22500                                               // Maximum mass a player piece can reach (radiusFor(22500) gives an R of 1500)
 const roundDuration = 15 * time.Minute
 const minBlobs = 25                            // The minimum number of blobs on the map, bots + humans
 const fleeRadius = 400                         // Bot only runs from larger blobs that are within this many pixels
 var botsDisabled = os.Getenv("NO_BOTS") == "1" // Env var for toggling bots, disabled during tests
 const leaderBoardSize = 5
-const viewDistance = 2000
+const viewDistance = 2000 // Minimum distance from the player camera for which the server sends pellets/blobs.
 const maxNameLength = 18
 const maxPelletMass = 3 // Each pellet's mass is random between [1, maxPelletMass]
 const blobColorCount = 8

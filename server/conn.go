@@ -95,20 +95,21 @@ func sendPlayerUpdates(playerMap map[int64]player, updateChansMap map[int64]chan
 		}
 
 		camera := cameraFor(player)
+		view := viewDistanceFor(camera.R)
 
 		nearbyPellets := make(map[int]pellet)
 		nearbyBlobs := make(map[int64]blobUpdate)
 
 		for pelletId, thisPellet := range pelletMapCopy {
-			if math.Abs(float64(camera.X-thisPellet.X)) <= viewDistance &&
-				math.Abs(float64(camera.Y-thisPellet.Y)) <= viewDistance {
+			if math.Abs(float64(camera.X-thisPellet.X)) <= view &&
+				math.Abs(float64(camera.Y-thisPellet.Y)) <= view {
 				nearbyPellets[pelletId] = thisPellet
 			}
 		}
 
 		for blobId, thisBlob := range allBlobs {
-			// Add the blob's radius to viewDistance so a big blob still shows when only its edge is in range (since coordinates are at the blob's center)
-			limit := float64(viewDistance + thisBlob.R)
+			// Add the blob's radius to view so a big blob still shows when only its edge is in range (since coordinates are at the blob's center)
+			limit := view + float64(thisBlob.R)
 
 			if math.Abs(float64(camera.X-thisBlob.X)) <= limit &&
 				math.Abs(float64(camera.Y-thisBlob.Y)) <= limit {
