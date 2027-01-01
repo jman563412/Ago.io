@@ -44,9 +44,9 @@ func clampPlayerBlob(playerBlob *posUpdate) {
 	playerBlob.Y = max(margin, min(worldSize-margin, playerBlob.Y))
 }
 
-// eatPlayers marks a player dead by updating their state when a bigger living blob's radius covers its center.
-// The eater gains the mass of the prey, up to maxPlayerMass.
-// Player's score is saved on death.
+// eatPlayers removes a piece from the player's pieces list when a bigger living piece's radius covers its center.
+// The eater piece gains the mass of the prey piece, up to maxPlayerMass.
+// Player's score is saved when the player dies (when all of their pieces are eaten).
 func eatPlayers(playerMap map[int64]player) {
 	for eaterId := range playerMap {
 		for preyId := range playerMap {
@@ -57,21 +57,32 @@ func eatPlayers(playerMap map[int64]player) {
 				continue
 			}
 
-			if thisEater.pieces[0].position.R > thisPrey.pieces[0].position.R {
-				dist := distance(thisEater.pieces[0].position.X, thisEater.pieces[0].position.Y, thisPrey.pieces[0].position.X, thisPrey.pieces[0].position.Y)
+			for i := range thisEater.pieces {
+				eaterPiece := &thisEater.pieces[i]
+				uneaten := []piece{}
 
-				if dist < float64(thisEater.pieces[0].position.R) {
+				for _, preyPiece := range thisPrey.pieces {
+					dist := distance(eaterPiece.position.X, eaterPiece.position.Y, preyPiece.position.X, preyPiece.position.Y)
+
+					if eaterPiece.position.R > preyPiece.position.R && dist < float64(eaterPiece.position.R) {
+						eaterPiece.mass = min(eaterPiece.mass+preyPiece.mass, maxPlayerMass)
+						eaterPiece.position.R = radiusFor(eaterPiece.mass)
+						thisEater.score += preyPiece.mass
+					} else {
+						uneaten = append(uneaten, preyPiece)
+					}
+				}
+
+				if len(uneaten) == 0 {
 					finishLife(thisPrey)
 					thisPrey.isDead = true
-
-					thisEater.pieces[0].mass = min(thisEater.pieces[0].mass+thisPrey.pieces[0].mass, maxPlayerMass)
-					thisEater.score += thisPrey.pieces[0].mass
-					thisEater.pieces[0].position.R = radiusFor(thisEater.pieces[0].mass)
-
-					playerMap[eaterId] = thisEater
-					playerMap[preyId] = thisPrey
+					break
 				}
+				thisPrey.pieces = uneaten
 			}
+
+			playerMap[eaterId] = thisEater
+			playerMap[preyId] = thisPrey
 		}
 	}
 }
